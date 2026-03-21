@@ -2,10 +2,14 @@ from api.client import GameClient
 from game.engine import GameEngine
 
 # On crée l'instance du client
-client = GameClient()
+#client = GameClient()
 
 # à exucuter une fois 
 #result = client.build_ship()
 #print(result)
 
-client.run()
+#client.run()
+
+if __name__ == "__main__":
+    engine = GameEngine()
+    engine.run()
