@@ -11,7 +11,10 @@ class GameClient:
     def _get(self, endpoint, params=None):
         if not endpoint.startswith("/"):
             endpoint = "/" + endpoint
-        r = requests.get(f"{self.base_url}{endpoint}", headers=self.headers, params=params)
+        url = f"{self.base_url}{endpoint}"
+        #print(f"[DEBUG] GET {url} | params={params} | headers={self.headers}")
+        r = requests.get(url, headers=self.headers, params=params)
+        #print(f"[DEBUG] Status: {r.status_code} | Body: {r.text[:300]}")
         r.raise_for_status()
         return r.json()
 

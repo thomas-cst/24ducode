@@ -16,13 +16,22 @@ class GameEngine:
         self.home_name = ''
         self.game_map = GameMap()
         self.discovered_islands = set()  # noms des îles validées
-        self.seller = SmartSeller(self.client, team_name="CPT")
-        self.buyer = SmartBuyer(self.client, team_name="CPT")
-        self.broker = BrokerListener()
+        self.broker = BrokerListener(verbose=False)  # true pour toute la data du broker
+        self.seller = SmartSeller(self.client, team_name="CPT", broker=self.broker)
+        self.buyer  = SmartBuyer(self.client,  team_name="CPT", broker=self.broker)
 
     def run(self):
         # Affichage des infos joueur
         details = self.client.get_player_details()
+        self.broker.start()
+        time.sleep(2)  # laisser le temps à l'API de souffler
+
+        try:
+            initial_offers = self.client.get_offers()
+            self.broker.seed_cache(initial_offers)
+        except Exception as e:
+            print(f"⚠️  Impossible d'initialiser le cache marché : {e}")
+            print("   Le cache se remplira au fil des messages broker.")
 
         # On extrait le nom de l'île de départ
         self.home_name = details.get('home', {}).get('name', '')
@@ -93,23 +102,33 @@ class GameEngine:
                 continue
                 
             if direction == "MARKET_SELL":
-                print("\n💰 METTRE EN VENTE (FERONIUM)")
+                print("\n💰 METTRE EN VENTE")
                 try:
+                    res = self.client.get_resources()
+                    print("Ressources disponibles :")
+                    for r in res:
+                        print(f"  {r['type']}: {r['quantity']}")
+                    mat = input("Type de ressource à vendre : ").strip().upper()
                     qty = int(input("Quantité à vendre : "))
                     price = int(input("Prix unitaire (en OR) : "))
-                    self.client.create_offer("FERONIUM", qty, price)
+                    self.client.create_offer(mat, qty, price)
                     print("✅ Votre offre est en ligne !")
                 except Exception as e:
                     print(f"❌ Erreur lors de la mise en vente : {e}")
                 continue
 
             if direction == "SMART_SELL":
-                print("\n🤖 VENTE INTELLIGENTE (FERONIUM)")
+                print("\n🤖 VENTE INTELLIGENTE")
                 try:
-                    qty = int(input("Quantité de FERONIUM à vendre : "))
+                    res = self.client.get_resources()
+                    print("Ressources disponibles :")
+                    for r in res:
+                        print(f"  {r['type']}: {r['quantity']}")
+                    mat = input("Type de ressource à vendre : ").strip().upper()
+                    qty = int(input(f"Quantité de {mat} à vendre : "))
                     # Aperçu du marché avant de lancer
-                    self.seller.show_market("FERONIUM")
-                    cheapest = self.seller.get_cheapest_price("FERONIUM")
+                    self.seller.show_market(mat)
+                    cheapest = self.seller.get_cheapest_price(mat)
                     initial_price = None
                     if cheapest is not None and cheapest > 0:
                         print(f"📊 Prix le plus bas actuellement : {int(cheapest)} OR/u → on vendra à {max(1, int(cheapest)-1)}")
@@ -118,26 +137,16 @@ class GameEngine:
                         try:
                             initial_price = int(input("💰 Prix unitaire (OR) : "))
                             initial_price = max(1, initial_price)
-                        except (ValueError, KeyboardInterrupt):
-                            print("Entrée invalide, annulé.")
-                            continue
+                        except Exception:
+                            initial_price = 5
                     else:
-                        print("📊 Marché vide")
-                        try:
-                            initial_price = int(input("💰 Prix unitaire (OR) : "))
-                            initial_price = max(1, initial_price)
-                        except (ValueError, KeyboardInterrupt):
-                            print("Entrée invalide, annulé.")
-                            continue
-                    print(f"📦 {qty} FERONIUM → 4 lots de ~{qty//4} toutes les 5min01")
-                    confirm = input("Lancer la vente ? (o/n) : ").strip().lower()
-                    if confirm in ("o", "oui", "y", "yes"):
-                        self.seller.sell("FERONIUM", qty, initial_price=initial_price)
-                    else:
-                        print("Vente annulée.")
-                except (ValueError, KeyboardInterrupt):
-                    print("Entrée invalide.")
+                        print("📊 Marché vide, prix par défaut = 5 OR/u")
+                        initial_price = 5
+                    self.seller.sell(mat, qty, initial_price=initial_price)
+                except Exception as e:
+                    print(f"❌ Erreur lors de la vente intelligente : {e}")
                 continue
+                # ...existing code...
 
             if direction == "CANCEL_SELL":
                 self.seller.cancel()
@@ -167,10 +176,12 @@ class GameEngine:
                 continue
 
             if direction == "BROKER_TOGGLE":
-                if self.broker._running:
-                    self.broker.stop()
-                else:
+                if not self.broker._running:
                     self.broker.start()
+                else:
+                    self.broker.verbose = not self.broker.verbose
+                    state = "ON 🔊" if self.broker.verbose else "OFF 🔇"
+                    print(f"📡 Broker logs : {state}")
                 continue
 
             if direction == "SHOW_RESOURCES":
@@ -192,6 +203,7 @@ class GameEngine:
                 continue
 
             if direction == "SHOW_MAP":
+                self.game_map.reload()
                 self.game_map.display(self.discovered_islands)
                 continue
                 
@@ -215,6 +227,21 @@ class GameEngine:
                     print("✅ Achat réussi ! Les ressources sont dans votre entrepôt.")
                 except Exception as e:
                     print(f"❌ Erreur lors de l'achat : {e}")
+                continue
+
+            if direction == "SMART_BUY":
+                print("\n🛒 ACHAT INTELLIGENT (BOT)")
+                try:
+                    rtype = input("Ressource à acheter (BOISIUM/FERONIUM/CHARBONIUM) : ").strip().upper()
+                    qty = int(input("Quantité totale à acheter : "))
+                    max_price = int(input("Prix max par unité (OR) : "))
+                    confirm = input(f"Lancer l'achat de {qty} {rtype} à max {max_price} OR/u avec le bot ? (o/n) : ").strip().lower()
+                    if confirm in ("o", "oui", "y", "yes"):
+                        self.buyer.buy(rtype, qty, max_price)
+                    else:
+                        print("Achat annulé.")
+                except Exception as e:
+                    print(f"❌ Erreur lors de l'achat intelligent : {e}")
                 continue
 
             if direction == "UPGRADE_SHIP":
