@@ -35,3 +35,9 @@ class GameEngine:
         # Affichage final demandé : position + cellules visibles
         print("\n=== État actuel du bateau et cellules découvertes ===")
         self.game_map.print_state()
+        print("\n=== État des stocks généraux ===")
+        res = self.client.get_resources()
+        for r in res:
+            print(f"  {r['type']}: {r['quantity']}")
+        
+        self.game_map.display()
