@@ -62,7 +62,7 @@ class GameMap:
         data = {
             "ship_position": self.ship_position,
             "current_cell": self.current_cell,
-            "all_cells": cells_to_save
+            "all_cells": saved_cells
         }
         with open(MAP_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)

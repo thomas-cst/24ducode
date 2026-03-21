@@ -123,7 +123,13 @@ class GameEngine:
                 discovered = res.get("discoveredCells", [])
                 for cell in discovered:
                     if cell["type"] == "SAND":
-                        print(f"🏝️  ÎLE DÉTECTÉE en ({cell['x']}, {cell['y']}) !") 
+                        island = cell.get("island", {})
+                        iname = island.get("name", "?") if island else "?"
+                        print(f"🏝️  ÎLE DÉTECTÉE en ({cell['x']}, {cell['y']}) : {iname}")
+
+                # Si on vient d'accoster sur une île KNOWN, vérifier si de nouvelles îles sont validées
+                if cur_pos.get("type") == "SAND":
+                    self._refresh_discovered_islands() 
 
             except Exception as e:
                 print(f"Erreur de mouvement : {e}")
@@ -154,6 +160,18 @@ class GameEngine:
         if not positions:
             return None
         return min(max(abs(cx - ix), abs(cy - iy)) for ix, iy in positions)
+
+    def _refresh_discovered_islands(self):
+        """Re-vérifie auprès de l'API si de nouvelles îles sont passées KNOWN."""
+        details = self.client.get_player_details()
+        for di in details.get('discoveredIslands', []):
+            island = di.get('island', {})
+            state = di.get('islandState', '')
+            name = island.get('name', '')
+            if name and state == 'KNOWN' and name not in self.discovered_islands:
+                self.discovered_islands.add(name)
+                print(f"✅ Nouvelle île validée : {name} — elle recharge maintenant !")
+                self.game_map.display(self.discovered_islands)
 
     def pay_all_taxes(self):
         """Récupère et paye toutes les taxes dues."""
