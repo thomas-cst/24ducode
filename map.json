@@ -1,15 +1,20 @@
 {
   "ship_position": [
-    -1,
-    -2
+    1,
+    -1
   ],
   "current_cell": {
-    "id": "c8f5a15d-f668-472e-bffe-018265da146f",
-    "x": -1,
-    "y": -2,
-    "type": "SEA",
+    "id": "4c5d476d-ada7-4326-a40b-9b61e6651ef2",
+    "x": 1,
+    "y": -1,
+    "type": "SAND",
     "zone": 1,
-    "ships": []
+    "ships": [],
+    "island": {
+      "id": "15140590-33fa-4c7a-a9a6-9843f7e3c517",
+      "name": "Marketplace",
+      "bonusQuotient": 0
+    }
   },
   "all_cells": {
     "3,-6": {
@@ -181,8 +186,7 @@
       "x": -1,
       "y": -4,
       "type": "SEA",
-      "zone": 1,
-      "ships": []
+      "zone": 1
     },
     "-2,-6": {
       "id": "45f1dd89-8a6d-4b05-9c8d-18d4637f353c",
