@@ -20,3 +20,9 @@ class GameClient:
         r = requests.post(f"{self.base_url}{endpoint}", headers=self.headers, json=body)
         r.raise_for_status()
         return r.json()
+
+    def build_ship(self)
+        return self._post("/build-ship")
+
+    def move(self, direction):
+        return self._post("/ship/move", {"direction": direction})
