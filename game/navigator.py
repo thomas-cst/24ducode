@@ -1,3 +1,5 @@
+
+
 class Navigator:
     def __init__(self, client):
         self.client = client
@@ -14,15 +16,14 @@ class Navigator:
         }
 
     def get_manual_move(self):
-        print("\nPILOTAGE MANUEL (Z: Nord, S: Sud, D: Est, Q: Ouest)")
-        print("Diagonales : A, E, W, C | 'pay': payer amendes | 'exit': quitter")
+        print("\nPILOTAGE MANUEL (Z,Q,S,D | A,E,W,C)")
+        print("Commandes : 'u': upgrade entrepôt | 'pay': taxes | 'exit': quitter")
         
         while True:
-            touche = input("Direction : ").lower()
-            if touche == "exit":
-                return None
-            if touche == "pay":
-                return "PAY"
+            touche = input("Action : ").lower().strip()
+            if touche == "exit": return None
+            if touche == "pay": return "PAY"
+            if touche == "u": return "UPGRADE_STORAGE" # Nouvelle commande
             if touche in self.key_map:
                 return self.key_map[touche]
-            print("Touche invalide ! Utilisez Z, Q, S, D...")
+            print("Touche invalide !")

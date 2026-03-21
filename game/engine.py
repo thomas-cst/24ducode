@@ -59,7 +59,21 @@ class GameEngine:
         while True:
             # Demande de direction via Navigator
             direction = self.navigator.get_manual_move()
-            
+            if direction == "UPGRADE_STORAGE":
+                try:
+                    # On tente l'upgrade direct
+                    res = self.client.upgrade_storage().json()
+                    print(f"✅ Entrepôt amélioré : {res.get('name')}")
+                except Exception:
+                    # En cas d'erreur, on récupère les infos du prochain niveau pour afficher le prix
+                    try:
+                        next_lvl = self.client.get_storage_next_level()
+                        cost = next_lvl.get('costResources', {})
+                        print(f"❌ Ressources insuffisantes.")
+                        print(f"👉 Requis : FER {cost.get('FERONIUM')}, BOIS {cost.get('BOISIUM')}, CHAR {cost.get('CHARBONIUM')}")
+                    except Exception as e:
+                        print(f"❌ Erreur lors de la récupération du prix : {e}")
+                continue
             if direction == "PAY":
                 self.pay_all_taxes()
                 continue

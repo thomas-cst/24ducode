@@ -60,3 +60,11 @@ class GameClient:
 
     def pay_tax(self, tax_id):
         return self._put(f"/taxes/{tax_id}")
+    
+    def get_storage_next_level(self):
+        """Récupère les infos (coût et capacité) du prochain niveau d'entrepôt."""
+        return self._get("/storage/next-level")
+
+    def upgrade_storage(self):
+        """Améliore l'entrepôt au niveau supérieur."""
+        return self._put("/storage/upgrade").json()
