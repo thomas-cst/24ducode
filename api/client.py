@@ -91,7 +91,6 @@ class GameClient:
         }
         return self._post("/marketplace/purchases", body)
 
-<<<<<<< HEAD
     def delete_offer(self, offer_id):
         """Supprimer une offre."""
         url = f"{self.base_url.rstrip('/')}/marketplace/offers/{offer_id}"
@@ -122,7 +121,6 @@ class GameClient:
             print(f"[API ERROR {r.status_code}] update offer → {error_body}")
             r.raise_for_status()
         return r.json()
-=======
     # --- METHODES AMELIORATION BATEAU ---
     def get_ship_next_level(self):
         """Récupère les infos (coût et stats) du prochain niveau de bateau."""
@@ -134,4 +132,3 @@ class GameClient:
             "level": level_id
         }
         return self._put("/ship/upgrade", body=body)
->>>>>>> fffc693b9f1e80919374aa62a838856c37c41995
