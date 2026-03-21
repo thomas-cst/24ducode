@@ -1,6 +1,3 @@
-
-# Version simplifiée : juste une fonction pour générer l'état courant de la map
-
 class GameMap:
     def __init__(self):
         self.ship_position = None
@@ -39,3 +36,10 @@ class GameMap:
         Retourne toutes les cases découvertes sous forme de dictionnaire {(x, y): cell_data}
         """
         return self.all_cells
+
+    def print_state(self):
+        import json
+        state = self.get_state()
+        # On convertit les clés tuples (x, y) en strings "x,y" pour le JSON
+        state['visible_cells'] = {f"{k[0]},{k[1]}": v for k, v in state['visible_cells'].items()}
+        print(json.dumps(state, indent=2, ensure_ascii=False))
