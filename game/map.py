@@ -1,77 +1,41 @@
-CELL_SYMBOLS = {
-    "SEA": "~",
-    "SAND": "░",
-    "ROCKS": "#",
-}
 
+# Version simplifiée : juste une fonction pour générer l'état courant de la map
 
 class GameMap:
     def __init__(self):
-        self.cells = {}          # {(x, y): cell_data}
-        self.ship_pos = None     # (x, y)
+        self.ship_position = None
+        self.current_cell = None
+        self.visible_cells = {}
+        self.all_cells = {}  # {(x, y): cell_data} — toutes les cases découvertes
 
     def update(self, move_response):
-        """Met à jour la carte avec la réponse de /ship/move."""
-        for cell in move_response.get("discoveredCells", []):
-            key = (cell["x"], cell["y"])
-            self.cells[key] = cell
-
-        pos = move_response.get("position")
+        """
+        Met à jour l'état de la map à partir de la réponse de /ship/move.
+        """
+        self.visible_cells = {}
+        pos = move_response.get('position')
         if pos:
-            self.ship_pos = (pos["x"], pos["y"])
-            self.cells[self.ship_pos] = pos
+            self.ship_position = (pos['x'], pos['y'])
+            self.current_cell = pos
+            self.visible_cells[(pos['x'], pos['y'])] = pos
+            self.all_cells[(pos['x'], pos['y'])] = pos
+        for cell in move_response.get('discoveredCells', []):
+            key = (cell['x'], cell['y'])
+            self.visible_cells[key] = cell
+            self.all_cells[key] = cell
 
-    def add_cell(self, cell):
-        self.cells[(cell["x"], cell["y"])] = cell
+    def get_state(self):
+        """
+        Retourne l'état courant sous forme de dictionnaire.
+        """
+        return {
+            'ship_position': self.ship_position,
+            'current_cell': self.current_cell,
+            'visible_cells': self.visible_cells
+        }
 
-    def display(self, energy=None):
-        """Affiche la carte en ASCII dans le terminal."""
-        if not self.cells:
-            print("Carte vide — aucune cellule découverte.")
-            return
-    def save(self, filename="map.json"):
-        import json
-        with open(filename, "w") as f:
-            json.dump({"cells": list(self.cells.values()), "ship_pos": self.ship_pos}, f)
-
-    def load(self, filename="map.json"):
-        import json
-        try:
-            with open(filename) as f:
-                data = json.load(f)
-                self.cells = {(c["x"], c["y"]): c for c in data["cells"]}
-                self.ship_pos = tuple(data["ship_pos"]) if data["ship_pos"] else None
-        except FileNotFoundError:
-            pass
-
-        xs = [pos[0] for pos in self.cells]
-        ys = [pos[1] for pos in self.cells]
-        min_x, max_x = min(xs), max(xs)
-        min_y, max_y = min(ys), max(ys)
-
-        # En-tête avec coordonnées X
-        header = "     "
-        for x in range(min_x, max_x + 1):
-            header += f"{x:>4}"
-        print(header)
-
-        # Lignes (y croissant vers le bas)
-        for y in range(min_y, max_y + 1):
-            row = f"{y:>4} "
-            for x in range(min_x, max_x + 1):
-                if self.ship_pos and (x, y) == self.ship_pos:
-                    row += "  ⛵"
-                elif (x, y) in self.cells:
-                    cell_type = self.cells[(x, y)].get("type", "?")
-                    symbol = CELL_SYMBOLS.get(cell_type, "?")
-                    row += f"   {symbol}"
-                else:
-                    row += "   ."
-            print(row)
-
-        # Infos
-        print(f"\nPosition: {self.ship_pos}")
-        if energy is not None:
-            print(f"Énergie: {energy}")
-        print(f"Cellules découvertes: {len(self.cells)}")
-        print(f"  ~ = SEA   ░ = SAND   # = ROCKS   ⛵ = bateau")
+    def get_all_cells(self):
+        """
+        Retourne toutes les cases découvertes sous forme de dictionnaire {(x, y): cell_data}
+        """
+        return self.all_cells
