@@ -3,6 +3,10 @@ from api.client import GameClient
 # On crée l'instance du client
 client = GameClient()
 
+# à exucuter une fois 
+#result = client.build_ship()
+#print(result)
+
 # On appelle les méthodes via l'objet 'client'
 details = client.get_player_details()
 
