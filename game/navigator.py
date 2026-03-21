@@ -18,12 +18,16 @@ class Navigator:
     def get_manual_move(self):
         print("\nPILOTAGE MANUEL (Z,Q,S,D | A,E,W,C)")
         print("Commandes : 'u': upgrade entrepôt | 'pay': taxes | 'exit': quitter")
+        print("Marché : 'm': voir offres | 'v': vendre | 'a': acheter")
         
         while True:
             touche = input("Action : ").lower().strip()
             if touche == "exit": return None
             if touche == "pay": return "PAY"
             if touche == "u": return "UPGRADE_STORAGE" # Nouvelle commande
+            if touche == "m": return "MARKET_VIEW"
+            if touche == "v": return "MARKET_SELL"
+            if touche == "a": return "MARKET_BUY"
             if touche in self.key_map:
                 return self.key_map[touche]
             print("Touche invalide !")
