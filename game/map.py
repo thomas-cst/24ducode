@@ -1,8 +1,10 @@
 
 # Version simplifiée : juste une fonction pour générer l'état courant de la map
 
+
 import json
 import os
+import config
 
 MAP_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "map.json")
 
@@ -68,8 +70,8 @@ class GameMap:
             json.dump(data, f, indent=2, ensure_ascii=False)
         print(f"💾 Sauvegarde réussie : {len(self.all_cells)} cases dans le registre.")
 
-        # Synchronisation automatique avec le serveur si l'URL est définie dans l'env
-        sync_url = os.environ.get("MAP_SYNC_URL")
+        # Synchronisation automatique avec le serveur si l'URL est définie dans config
+        sync_url = getattr(config, "MAP_SYNC_URL", None)
         if sync_url:
             try:
                 import requests
