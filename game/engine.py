@@ -24,7 +24,7 @@ class GameEngine:
         # Affichage des infos joueur
         details = self.client.get_player_details()
         self.broker.start()
-        time.sleep(2)  # laisser le temps à l'API de souffler
+        time.sleep(30) 
 
         try:
             initial_offers = self.client.get_offers()
@@ -125,27 +125,32 @@ class GameEngine:
                         print(f"  {r['type']}: {r['quantity']}")
                     mat = input("Type de ressource à vendre : ").strip().upper()
                     qty = int(input(f"Quantité de {mat} à vendre : "))
-                    # Aperçu du marché avant de lancer
+
+                    # Aperçu du marché
                     self.seller.show_market(mat)
                     cheapest = self.seller.get_cheapest_price(mat)
-                    initial_price = None
+
                     if cheapest is not None and cheapest > 0:
-                        print(f"📊 Prix le plus bas actuellement : {int(cheapest)} OR/u → on vendra à {max(1, int(cheapest)-1)}")
-                    elif cheapest == -1:
-                        print("📊 Seule notre offre est sur le marché")
-                        try:
-                            initial_price = int(input("💰 Prix unitaire (OR) : "))
-                            initial_price = max(1, initial_price)
-                        except Exception:
-                            initial_price = 5
+                        print(f"📊 Prix le plus bas : {int(cheapest)} OR/u → on vendra à {max(1, int(cheapest)-1)}")
+                        initial_price = None  # calculé automatiquement
                     else:
-                        print("📊 Marché vide, prix par défaut = 5 OR/u")
-                        initial_price = 5
-                    self.seller.sell(mat, qty, initial_price=initial_price)
+                        # Marché vide ou seule notre offre → on demande le prix
+                        raison = "seule notre offre sur le marché" if cheapest == -1 else "marché vide"
+                        print(f"📊 {raison}")
+                        initial_price = int(input("💰 Prix unitaire souhaité (OR) : "))
+                        initial_price = max(1, initial_price)
+
+                    # Choix du mode d'envoi
+                    mode = input("Envoyer en 1 fois ou en lots ? (1 = tout d'un coup, 4 = 4 lots) : ").strip()
+                    try:
+                        num_lots = max(1, int(mode))
+                    except ValueError:
+                        num_lots = NUM_LOTS
+
+                    self.seller.sell(mat, qty, num_lots=num_lots, initial_price=initial_price)
                 except Exception as e:
-                    print(f"❌ Erreur lors de la vente intelligente : {e}")
+                    print(f"❌ Erreur : {e}")
                 continue
-                # ...existing code...
 
             if direction == "CANCEL_SELL":
                 self.seller.cancel()

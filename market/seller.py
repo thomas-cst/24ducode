@@ -115,8 +115,8 @@ class SmartSeller:
                 reason = "seule notre offre" if cheapest == -1 else "marché vide"
                 print(f"  📊 Lot {i+1}/{num_lots} : {reason}, prix = {price}")
             else:
-                price  = 5
-                print(f"  📊 Lot {i+1}/{num_lots} : pas de référence, prix par défaut = {price}")
+                price = initial_price if initial_price is not None else 5
+                print(f"  📊 Lot {i+1}/{num_lots} : marché vide, prix = {price}")
 
             last_price = price
             self._delete_our_offer()
