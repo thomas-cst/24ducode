@@ -17,7 +17,7 @@ class Navigator:
 
     def get_manual_move(self):
         print("\nPILOTAGE MANUEL (Z,Q,S,D | A,E,W,C)")
-        print("Marché : 'm': voir offres | 'sell': bot vendre | 'cancel': annuler vente | 'a': acheter")
+        print("Marché : 'm': voir offres | 'sell': bot vendre | 'cancel': annuler vente | 'i': acheter")
         print("Broker : 'broker': activer/désactiver le broker")
         print("Infos : 'r': ressources | 'or': argent")
         print("Commandes : 'u': upgrade entrepôt | 'b': upgrade bateau | 'pay': taxes | 'exit': quitter")
@@ -33,7 +33,7 @@ class Navigator:
             if touche == "v": return "MARKET_SELL"
             if touche == "sell": return "SMART_SELL"
             if touche == "cancel": return "CANCEL_SELL"
-            if touche == "a": return "MARKET_BUY"
+            if touche == "i": return "MARKET_BUY"
             if touche == "broker": return "BROKER_TOGGLE"
             if touche == "r": return "SHOW_RESOURCES"
             if touche == "or": return "SHOW_GOLD"
