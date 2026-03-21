@@ -1,5 +1,6 @@
 from api.client import GameClient
 from game.map import GameMap
+from game.navigator import Navigator
 
 class GameEngine:
     def __init__(self):
@@ -10,16 +11,9 @@ class GameEngine:
         self.game_map = GameMap()
         self.discovered_islands = set()  # noms des îles validées
 
-    def display_resources(self, resources):
-        """Affiche l'état des stocks de ressources."""
-        print("\n📦 STOCKS DE RESSOURCES :")
-        if not resources:
-            print("  (Aucune ressource en stock)")
-        for res in resources:
-            # On gère le format liste (OAS) ou dictionnaire (PlayerDetails)
-            rtype = res.get('type')
-            qty = res.get('quantity')
-            print(f"  • {rtype:<12} : {qty:>5}")
+    def run(self):
+        # Affichage des infos joueur
+        details = self.client.get_player_details()
 
         # On extrait le nom de l'île de départ
         self.home_name = details.get('home', {}).get('name', '')
