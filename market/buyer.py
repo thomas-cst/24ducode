@@ -1,7 +1,5 @@
 """
 Bot acheteur intelligent via broker AMQP.
-Écoute les nouvelles offres en temps réel et achète automatiquement
-toute offre d'une ressource donnée en dessous d'un prix max.
 """
 
 import json
@@ -9,16 +7,11 @@ import ssl
 import threading
 import pika
 from api.client import GameClient
-
-BROKER_HOST  = "b-a5095b9b-3c4d-4fe7-8df1-8031e8808618.mq.eu-west-3.on.aws"
-BROKER_PORT  = 5671
-BROKER_USER  = "CPT"
-BROKER_PASS  = "f03f7428-8364-44e2-b7b1-356658b5c9f4"
-BROKER_QUEUE = "user.f03f7428-8364-44e2-b7b1-356658b5c9f4"
+from config import BROKER_HOST, BROKER_PORT, BROKER_USER, BROKER_PASS, BROKER_QUEUE, TEAM_NAME
 
 
 class SmartBuyer:
-    def __init__(self, client: GameClient, team_name: str = "CPT"):
+    def __init__(self, client: GameClient, team_name: str = TEAM_NAME):
         self.client = client
         self.team_name = team_name
         self._active = False
@@ -29,7 +22,7 @@ class SmartBuyer:
         self._remaining_qty = 0
         self._total_qty = 0
         self._total_spent = 0
-        self._lock = threading.Lock()  # évite les double-achats si messages simultanés
+        self._lock = threading.Lock()
 
     def buy(self, resource_type: str, total_qty: int, max_price: int):
         if self._active:
@@ -79,10 +72,10 @@ class SmartBuyer:
             if self._remaining_qty <= 0 or not self._active:
                 return False
 
-            offer_id = offer.get("id", "")
-            price    = float(offer.get("pricePerResource", 0))
+            offer_id  = offer.get("id", "")
+            price     = float(offer.get("pricePerResource", 0))
             available = int(offer.get("quantityIn", 0))
-            owner    = (offer.get("owner") or {}).get("name", "?")
+            owner     = (offer.get("owner") or {}).get("name", "?")
 
             if price <= 0 or price > self._max_price or available <= 0 or owner == self.team_name:
                 return False
@@ -114,7 +107,7 @@ class SmartBuyer:
 
             params = pika.ConnectionParameters(
                 host=BROKER_HOST,
-                port=BROKER_PORT,
+                port=int(BROKER_PORT),
                 virtual_host="/",
                 credentials=credentials,
                 ssl_options=ssl_options,
@@ -135,11 +128,8 @@ class SmartBuyer:
                 except Exception:
                     return
 
-                msg_type = data.get("type")
-
-                # Achat direct sur événement OFFRE — 0 appel HTTP supplémentaire
-                if msg_type == "OFFRE":
-                    offer = data.get("message", {})
+                if data.get("type") == "OFFRE":
+                    offer    = data.get("message", {})
                     resource = offer.get("resourceType")
                     price    = float(offer.get("pricePerResource", 0))
                     qty      = int(offer.get("quantityIn", 0))

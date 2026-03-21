@@ -4,8 +4,9 @@ import traceback
 import requests
 from api.client import GameClient
 from config import MAP_SYNC_URL
+import os
 
-PORT = 8888
+PORT = 4200
 TEAM_NAME = "CPT"
 
 client = GameClient()
@@ -693,8 +694,8 @@ document.getElementById("move-input").addEventListener("keydown", (e) => {
 
 refresh();
 refreshMap();
-setInterval(refresh, 5000);
-setInterval(refreshMap, 5000);
+setInterval(refresh, 15000);
+setInterval(refreshMap, 15000);
 </script>
 </body>
 </html>
@@ -728,6 +729,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         elif self.path == "/api/data":
             try:
                 resources_raw = client.get_resources()
+                time.sleep(0.5) 
                 offers = client.get_offers()
 
                 stock = {}
@@ -822,8 +824,9 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    server = http.server.HTTPServer(("", PORT), DashboardHandler)
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        server.server_close()
+  port = int(os.environ.get("PORT", PORT))
+  server = http.server.HTTPServer(("", port), DashboardHandler)
+  try:
+      server.serve_forever()
+  except KeyboardInterrupt:
+      server.server_close()
