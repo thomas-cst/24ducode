@@ -46,6 +46,12 @@ class GameMap:
         """
         return self.all_cells
 
+    def print_state(self):
+        import json
+        state = self.get_state()
+        # On convertit les clés tuples (x, y) en strings "x,y" pour le JSON
+        state['visible_cells'] = {f"{k[0]},{k[1]}": v for k, v in state['visible_cells'].items()}
+        print(json.dumps(state, indent=2, ensure_ascii=False))
     def save(self):
         """
         Sauvegarde la map dans map.json en fusionnant avec les données existantes.
