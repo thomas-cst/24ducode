@@ -11,9 +11,10 @@ from config import API_KEY
 
 # Broker config
 BROKER_HOST = "b-a50959bb-3c4d-4fe7-8df1-8031e8808618.mq.eu-west-3.on.aws"
-BROKER_PORT = 5671
+BROKER_PORT = 5672
 BROKER_USER = "CPT"  # Espaces → underscores
-BROKER_PASS = "f03f7428-8364-44e2-b7b1-356658b5c9f4"  # id_equipe
+BROKER_PASS = "2a6219a4-9897-4fcb-9849-0fb765262358"  # id_equipe
+BROKER_QUEUE = "user.2a6219a4-9897-4fcb-9849-0fb765262358"
 
 
 class BrokerListener:
@@ -48,15 +49,11 @@ class BrokerListener:
 
     def _listen(self):
         try:
-            ssl_context = ssl.create_default_context()
-            ssl_options = pika.SSLOptions(ssl_context, BROKER_HOST)
-
             credentials = pika.PlainCredentials(BROKER_USER, BROKER_PASS)
             params = pika.ConnectionParameters(
                 host=BROKER_HOST,
                 port=BROKER_PORT,
                 credentials=credentials,
-                ssl_options=ssl_options,
                 heartbeat=30,
                 blocked_connection_timeout=10,
             )
@@ -64,18 +61,8 @@ class BrokerListener:
             self._connection = pika.BlockingConnection(params)
             channel = self._connection.channel()
 
-            # Déclarer une queue exclusive temporaire
-            result = channel.queue_declare(queue='', exclusive=True)
-            queue_name = result.method.queue
-
-            # S'abonner à tous les événements (topic exchange)
-            # On essaie les exchanges courants
-            for exchange in ['amq.topic', 'events', 'game']:
-                try:
-                    channel.queue_bind(exchange=exchange, queue=queue_name, routing_key='#')
-                    print(f"  ✓ Abonné à l'exchange '{exchange}'")
-                except Exception:
-                    pass
+            # Utiliser la queue nommée attribuée par le serveur
+            queue_name = BROKER_QUEUE
 
             def callback(ch, method, properties, body):
                 import json
