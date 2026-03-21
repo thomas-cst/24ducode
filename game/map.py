@@ -24,6 +24,8 @@ class GameMap:
 
     def update(self, move_response):
         """Met à jour l'état de la map en utilisant des tuples (x, y)."""
+        # Recharger depuis le serveur pour intégrer les découvertes du collègue
+        self.reload()
         self.visible_cells = {}
         pos = move_response.get('position')
         if pos:
@@ -100,6 +102,29 @@ class GameMap:
             print("[SYNC] Timeout: le serveur n'a pas répondu (2s)")
         except Exception as e:
             print(f"Erreur lors du chargement de la map: {e}")
+
+    def reload(self):
+        """Recharge la map depuis le serveur (silencieux)."""
+        import requests
+        sync_url = getattr(config, "MAP_SYNC_URL", None)
+        if not sync_url:
+            return
+        try:
+            r = requests.get(sync_url, timeout=2)
+            if r.status_code == 200:
+                data = r.json()
+                if "all_cells" in data:
+                    cells = data.get("all_cells", {})
+                else:
+                    cells = data
+                # Remplacer toutes les cases par celles du serveur
+                self.all_cells = {}
+                for key, cell_data in cells.items():
+                    x, y = map(int, key.split(","))
+                    cell_data.pop('ships', None)
+                    self.all_cells[(x, y)] = cell_data
+        except Exception:
+            pass
 
     def display(self, known_islands=None):
         """
