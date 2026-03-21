@@ -42,7 +42,7 @@ class GameMap:
 
     def save(self):
         """
-        Sauvegarde la map dans map.json en fusionnant avec les données existantes.
+        Sauvegarde la map dans map.json en fusionnant avec les données existantes et synchronise avec un serveur si MAP_SYNC_URL est défini.
         """
         existing = {}
         if os.path.exists(MAP_FILE):
@@ -67,6 +67,20 @@ class GameMap:
         with open(MAP_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
         print(f"💾 Sauvegarde réussie : {len(self.all_cells)} cases dans le registre.")
+
+        # Synchronisation automatique avec le serveur si l'URL est définie dans l'env
+        sync_url = os.environ.get("MAP_SYNC_URL")
+        if sync_url:
+            try:
+                import requests
+                with open(MAP_FILE, "rb") as f:
+                    r = requests.post(sync_url, data=f.read(), headers={"Content-Type": "application/json"})
+                if r.status_code == 200:
+                    print("Synchronisation map.json OK !")
+                else:
+                    print(f"Erreur synchronisation serveur: {r.status_code}")
+            except Exception as e:
+                print(f"Erreur lors de la synchronisation: {e}")
 
     def load(self):
         """Charge le JSON et convertit les clés strings en tuples (x, y)."""
