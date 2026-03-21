@@ -1,3 +1,6 @@
+import sys
+import time
+
 from api.client import GameClient
 from game.map import GameMap
 from game.navigator import Navigator
@@ -63,16 +66,15 @@ class GameEngine:
                 try:
                     # On tente l'upgrade direct
                     res = self.client.upgrade_storage().json()
-                    print(f"✅ Entrepôt amélioré : {res.get('name')}")
+                    print(f" Entrepôt amélioré : {res.get('name')}")
                 except Exception:
-                    # En cas d'erreur, on récupère les infos du prochain niveau pour afficher le prix
                     try:
                         next_lvl = self.client.get_storage_next_level()
                         cost = next_lvl.get('costResources', {})
-                        print(f"❌ Ressources insuffisantes.")
+                        print(f" Ressources insuffisantes.")
                         print(f"👉 Requis : FER {cost.get('FERONIUM')}, BOIS {cost.get('BOISIUM')}, CHAR {cost.get('CHARBONIUM')}")
                     except Exception as e:
-                        print(f"❌ Erreur lors de la récupération du prix : {e}")
+                        print(f" Erreur lors de la récupération du prix : {e}")
                 continue
             if direction == "PAY":
                 self.pay_all_taxes()
@@ -165,7 +167,10 @@ class GameEngine:
 
                 # Si on vient d'accoster sur une île KNOWN, vérifier si de nouvelles îles sont validées
                 if cur_pos.get("type") == "SAND":
-                    self._refresh_discovered_islands() 
+                    self._refresh_discovered_islands()
+
+                # Timer visuel 5 secondes
+                self._cooldown_timer()
 
             except Exception as e:
                 print(f"Erreur de mouvement : {e}")
@@ -208,6 +213,22 @@ class GameEngine:
                 self.discovered_islands.add(name)
                 print(f"✅ Nouvelle île validée : {name} — elle recharge maintenant !")
                 self.game_map.display(self.discovered_islands)
+
+    def _cooldown_timer(self):
+        """Affiche un compte à rebours visuel de 5 secondes."""
+        bar_len = 20
+        for i in range(50):
+            elapsed = (i + 1) / 10
+            ratio = min(elapsed / 5.0, 1.0)
+            filled = int(bar_len * ratio)
+            bar = "█" * filled + "░" * (bar_len - filled)
+            remaining = max(0, 5.0 - elapsed)
+            color = "\033[31m" if remaining > 3 else "\033[33m" if remaining > 1 else "\033[32m"
+            sys.stdout.write(f"\r{color}⏳ [{bar}] {remaining:.1f}s\033[0m")
+            sys.stdout.flush()
+            time.sleep(0.1)
+        sys.stdout.write(f"\r\033[32m✅ [{'█' * bar_len}] Prêt !    \033[0m\n")
+        sys.stdout.flush()
 
     def pay_all_taxes(self):
         """Récupère et paye toutes les taxes dues."""
