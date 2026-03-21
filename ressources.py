@@ -2,18 +2,29 @@ import http.server
 import json
 import traceback
 import requests
+import time
 from api.client import GameClient
-from config import MAP_SYNC_URL
+from broker.listener import BrokerListener
+from config import MAP_SYNC_URL, TEAM_NAME
 import os
 
 PORT = 4200
-TEAM_NAME = "CPT"
 
 client = GameClient()
 
+# ── Broker partagé ─────────────────────────────────────────────────────────────
+broker = BrokerListener(verbose=False)
+broker.start()
+time.sleep(2)
+try:
+    initial_offers = client.get_offers()
+    broker.seed_cache(initial_offers)
+except Exception as e:
+    print(f"⚠️  Seed cache échoué : {e} — se remplira via broker.")
+
 RESOURCE_LABELS = {
-    "FERONIUM": {"name": "Feronium"},
-    "BOISIUM": {"name": "Boisium"},
+    "FERONIUM":   {"name": "Feronium"},
+    "BOISIUM":    {"name": "Boisium"},
     "CHARBONIUM": {"name": "Charbonium"},
 }
 
@@ -95,7 +106,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
   .section { margin-bottom: 36px; }
 
-  /* Resource cards */
   .resources-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -139,7 +149,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
     font-style: italic;
   }
 
-  /* Market table */
   table {
     width: 100%;
     border-collapse: collapse;
@@ -185,7 +194,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
     display: none;
   }
 
-  /* Map */
   .map-wrapper {
     background: var(--card);
     border: 1px solid var(--border);
@@ -194,10 +202,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     overflow: auto;
     position: relative;
   }
-  .map-wrapper canvas {
-    display: block;
-    image-rendering: pixelated;
-  }
+  .map-wrapper canvas { display: block; image-rendering: pixelated; }
   .map-legend {
     display: flex;
     gap: 16px;
@@ -206,23 +211,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
     font-size: 0.85rem;
     color: var(--muted);
   }
-  .map-legend .item {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
+  .map-legend .item { display: flex; align-items: center; gap: 5px; }
   .map-legend .swatch {
     width: 14px; height: 14px;
     border-radius: 3px;
     display: inline-block;
   }
-  .map-stats {
-    font-size: 0.85rem;
-    color: var(--muted);
-    margin-top: 8px;
-  }
+  .map-stats { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
 
-  /* Ship upgrade */
   .upgrade-card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -246,33 +242,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
     border-radius: 8px;
     padding: 14px;
   }
-  .cost-item .cost-label {
-    font-size: 0.85rem;
-    color: var(--muted);
-    margin-bottom: 6px;
-  }
-  .cost-item .cost-values {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-  }
-  .cost-item .cost-need {
-    font-size: 1.5rem;
-    font-weight: 700;
-  }
-  .cost-item .cost-have {
-    font-size: 0.9rem;
-    color: var(--muted);
-  }
+  .cost-item .cost-label { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  .cost-item .cost-values { display: flex; align-items: baseline; gap: 8px; }
+  .cost-item .cost-need { font-size: 1.5rem; font-weight: 700; }
+  .cost-item .cost-have { font-size: 0.9rem; color: var(--muted); }
   .cost-ok { color: var(--green); }
   .cost-missing { color: var(--red); }
 
-  /* Movement controls */
-  .move-row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
+  .move-row { display: flex; gap: 8px; align-items: center; }
   .move-input {
     flex: 1;
     padding: 10px 14px;
@@ -307,8 +284,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
     align-items: center;
     margin-top: 8px;
   }
-  .move-feedback.ok { background: rgba(102,187,106,0.1); color: var(--green); }
-  .move-feedback.err { background: rgba(239,83,80,0.1); color: var(--red); }
+  .move-feedback.ok  { background: rgba(102,187,106,0.1); color: var(--green); }
+  .move-feedback.err { background: rgba(239,83,80,0.1);   color: var(--red); }
   .move-feedback.idle { background: rgba(255,255,255,0.03); color: var(--muted); }
 
   @media (max-width: 600px) {
@@ -323,7 +300,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
 </header>
 
 <div class="player-bar" id="player-bar"></div>
-
 <div id="error-banner" class="error-banner"></div>
 
 <div class="section">
@@ -357,7 +333,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 </div>
 
 <div class="section">
-  <h2>Offres du marché</h2>
+  <h2>Offres du marché <small style="font-size:0.7rem;color:var(--muted)">(temps réel via broker)</small></h2>
   <table id="market-table">
     <thead>
       <tr>
@@ -377,7 +353,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <script>
 const TEAM = "TEAM_NAME_PLACEHOLDER";
 const RESOURCE_ORDER = ["FERONIUM", "BOISIUM", "CHARBONIUM"];
-const ICONS = {FERONIUM: "⛏️", BOISIUM: "🪵", CHARBONIUM: "🔥"};
+const ICONS  = {FERONIUM: "⛏️", BOISIUM: "🪵", CHARBONIUM: "🔥"};
 const LABELS = {FERONIUM: "Feronium", BOISIUM: "Boisium", CHARBONIUM: "Charbonium"};
 
 function showError(msg) {
@@ -396,7 +372,7 @@ function cheapestByResource(offers) {
   const best = {};
   for (const o of offers) {
     const rt = o.resourceType;
-    const p = o.pricePerResource;
+    const p  = o.pricePerResource;
     if (p > 0 && o.quantityIn > 0) {
       if (!best[rt] || p < best[rt]) best[rt] = p;
     }
@@ -410,7 +386,6 @@ async function refresh() {
       fetchJSON("/api/data"),
       fetchJSON("/api/player"),
     ]);
-
     showError("");
 
     const bar = document.getElementById("player-bar");
@@ -420,15 +395,14 @@ async function refresh() {
     `;
 
     const resources = data.resources || {};
-    const offers = data.offers || [];
-    const cheapest = cheapestByResource(offers);
+    const offers    = data.offers    || [];
+    const cheapest  = cheapestByResource(offers);
 
-    // Resources qu'on possède
     const grid = document.getElementById("resources-grid");
     grid.innerHTML = "";
     for (const rt of RESOURCE_ORDER) {
       const qty = resources[rt] ?? 0;
-      const cp = cheapest[rt];
+      const cp  = cheapest[rt];
       const card = document.createElement("div");
       card.className = "res-card";
       card.innerHTML = `
@@ -445,12 +419,10 @@ async function refresh() {
       grid.appendChild(card);
     }
 
-    // Ressources en ventes
     const tbody = document.getElementById("market-body");
     if (offers.length === 0) {
       tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted)">Le marché est vide.</td></tr>`;
     } else {
-      // Sort: our offers first, then by resource, then by price
       const sorted = [...offers].sort((a, b) => {
         const aOurs = (a.owner?.name === TEAM) ? 0 : 1;
         const bOurs = (b.owner?.name === TEAM) ? 0 : 1;
@@ -459,8 +431,8 @@ async function refresh() {
         return a.pricePerResource - b.pricePerResource;
       });
       tbody.innerHTML = sorted.map(o => {
-        const isOurs = o.owner?.name === TEAM;
-        const rt = o.resourceType;
+        const isOurs   = o.owner?.name === TEAM;
+        const rt       = o.resourceType;
         const tagClass = `tag-${rt.toLowerCase()}`;
         return `<tr class="${isOurs ? 'ours' : ''}">
           <td><span class="tag ${tagClass}">${LABELS[rt] || rt}</span></td>
@@ -472,23 +444,21 @@ async function refresh() {
       }).join("");
     }
 
-    // Ship upgrade
     try {
       const ship = await fetchJSON("/api/ship");
-      const el = document.getElementById("ship-upgrade");
+      const el   = document.getElementById("ship-upgrade");
       if (ship.error) {
         el.innerHTML = `<div style="color:var(--muted)">${ship.error}</div>`;
       } else {
         const levelInfo = ship.level || ship;
-        const name = levelInfo.name || "Niveau supérieur";
-        const id = levelInfo.id ?? "?";
+        const id   = levelInfo.id ?? "?";
         const cost = ship.costResources || {};
         let costsHTML = "";
         for (const rt of RESOURCE_ORDER) {
           const need = cost[rt] || 0;
           if (need === 0) continue;
           const have = resources[rt] ?? 0;
-          const ok = have >= need;
+          const ok   = have >= need;
           costsHTML += `
             <div class="cost-item">
               <div class="cost-label">${ICONS[rt]} ${LABELS[rt]}</div>
@@ -502,35 +472,22 @@ async function refresh() {
           <div class="upgrade-costs">${costsHTML || '<div style="color:var(--muted)">Aucun coût en ressources</div>'}</div>
         `;
       }
-    } catch (e) { /* ignore ship errors */ }
+    } catch (e) { /* ignore */ }
 
   } catch (e) {
     showError("Erreur de connexion : " + e.message);
   }
 }
 
-// Map rendu
+// ── Map ────────────────────────────────────────────────────────────────────────
 const CELL_SIZE = 6;
-const ZONE_COLORS = [
-  "#1a3a5c", // zone 1 - bleu foncé
-  "#1a4a4a", // zone 2 - cyan foncé
-  "#3a1a4a", // zone 3 - magenta foncé
-  "#1a3a1a", // zone 4 - vert foncé
-  "#4a1a1a", // zone 5 - rouge foncé
-];
-const ZONE_COLORS_BRIGHT = [
-  "#2980b9", // zone 1
-  "#16a085", // zone 2
-  "#8e44ad", // zone 3
-  "#27ae60", // zone 4
-  "#c0392b", // zone 5
-];
+const ZONE_COLORS = ["#1a3a5c","#1a4a4a","#3a1a4a","#1a3a1a","#4a1a1a"];
+const ZONE_COLORS_BRIGHT = ["#2980b9","#16a085","#8e44ad","#27ae60","#c0392b"];
 
 function renderMap(mapData) {
   const canvas = document.getElementById("map-canvas");
   if (!canvas || !mapData) return;
-  const ctx = canvas.getContext("2d");
-
+  const ctx  = canvas.getContext("2d");
   const cells = mapData.all_cells || {};
   const shipPos = mapData.ship_position;
   const keys = Object.keys(cells);
@@ -541,71 +498,41 @@ function renderMap(mapData) {
     ctx.fillText("Aucune case découverte.", 10, 25);
     return;
   }
-
-  // Parse coords
   const coords = keys.map(k => { const [x,y] = k.split(",").map(Number); return {x,y,data:cells[k]}; });
   const xs = coords.map(c=>c.x), ys = coords.map(c=>c.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs);
   const minY = Math.min(...ys), maxY = Math.max(...ys);
   const w = maxX - minX + 1, h = maxY - minY + 1;
-
-  canvas.width = w * CELL_SIZE;
+  canvas.width  = w * CELL_SIZE;
   canvas.height = h * CELL_SIZE;
-
-  // Background (unknown)
   ctx.fillStyle = "#0a1018";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  // Zone set for legend
   const zonesFound = new Set();
-  let islandCount = 0;
-
-  // Draw cells
   for (const c of coords) {
-    const px = (c.x - minX) * CELL_SIZE;
-    const py = (c.y - minY) * CELL_SIZE;
+    const px   = (c.x - minX) * CELL_SIZE;
+    const py   = (c.y - minY) * CELL_SIZE;
     const type = c.data.type || "SEA";
     const zone = c.data.zone || 1;
     zonesFound.add(zone);
-
-    if (type === "SAND") {
-      islandCount++;
-      ctx.fillStyle = "#f1c40f"; // jaune — île
-      ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
-    } else if (type === "ROCKS") {
-      ctx.fillStyle = "#7f8c8d";
-      ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
-    } else {
-      // SEA — colored by zone
-      const idx = ((zone - 1) % ZONE_COLORS.length);
-      ctx.fillStyle = ZONE_COLORS[idx];
-      ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
-    }
+    if (type === "SAND")       { ctx.fillStyle = "#f1c40f"; }
+    else if (type === "ROCKS") { ctx.fillStyle = "#7f8c8d"; }
+    else                       { ctx.fillStyle = ZONE_COLORS[(zone-1) % ZONE_COLORS.length]; }
+    ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
   }
-
-  // Draw ship
   if (shipPos) {
     let sx, sy;
-    if (Array.isArray(shipPos)) { sx = shipPos[0]; sy = shipPos[1]; }
-    else if (shipPos.x !== undefined) { sx = shipPos.x; sy = shipPos.y; }
-    else { sx = null; sy = null; }
-    if (sx !== null) {
+    if (Array.isArray(shipPos))        { sx = shipPos[0]; sy = shipPos[1]; }
+    else if (shipPos.x !== undefined)  { sx = shipPos.x;  sy = shipPos.y; }
+    if (sx !== null && sx !== undefined) {
       const px = (sx - minX) * CELL_SIZE;
       const py = (sy - minY) * CELL_SIZE;
-      // White dot with red ring
       const cx = px + CELL_SIZE/2, cy2 = py + CELL_SIZE/2;
-      ctx.beginPath();
-      ctx.arc(cx, cy2, CELL_SIZE * 1.2, 0, Math.PI*2);
-      ctx.fillStyle = "#e74c3c";
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(cx, cy2, CELL_SIZE * 0.7, 0, Math.PI*2);
-      ctx.fillStyle = "#fff";
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy2, CELL_SIZE * 1.2, 0, Math.PI*2);
+      ctx.fillStyle = "#e74c3c"; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy2, CELL_SIZE * 0.7, 0, Math.PI*2);
+      ctx.fillStyle = "#fff"; ctx.fill();
     }
   }
-
-  // Legend
   const legend = document.getElementById("map-legend");
   let legendHTML = `
     <span class="item"><span class="swatch" style="background:#f1c40f"></span> Île</span>
@@ -617,8 +544,6 @@ function renderMap(mapData) {
     legendHTML += `<span class="item"><span class="swatch" style="background:${ZONE_COLORS_BRIGHT[idx]}"></span> Zone ${z}</span>`;
   }
   legend.innerHTML = legendHTML;
-
-  // Stats
   const stats = document.getElementById("map-stats");
   let posText = "";
   if (shipPos) {
@@ -633,24 +558,22 @@ async function refreshMap() {
   try {
     const mapData = await fetchJSON("/api/map");
     renderMap(mapData);
-  } catch (e) {
-    
-  }
+  } catch (e) {}
 }
 
-// ===== MOVEMENT =====
-const KEY_TO_DIR = {z:"N", s:"S", d:"E", q:"W", a:"NW", e:"NE", w:"SW", c:"SE"};
-const DIR_LABELS = {N:"Nord",S:"Sud",E:"Est",W:"Ouest",NW:"Nord-Ouest",NE:"Nord-Est",SW:"Sud-Ouest",SE:"Sud-Est"};
+// ── Movement ──────────────────────────────────────────────────────────────────
+const KEY_TO_DIR  = {z:"N",s:"S",d:"E",q:"W",a:"NW",e:"NE",w:"SW",c:"SE"};
+const DIR_LABELS  = {N:"Nord",S:"Sud",E:"Est",W:"Ouest",NW:"Nord-Ouest",NE:"Nord-Est",SW:"Sud-Ouest",SE:"Sud-Est"};
 let moving = false;
 
 async function doMove(dir) {
   if (moving) return;
   moving = true;
-  const fb = document.getElementById("move-feedback");
+  const fb  = document.getElementById("move-feedback");
   const inp = document.getElementById("move-input");
   const btn = document.getElementById("move-send");
   fb.className = "move-feedback idle";
-  fb.textContent = `D\u00e9placement ${DIR_LABELS[dir] || dir}...`;
+  fb.textContent = `Déplacement ${DIR_LABELS[dir] || dir}...`;
   btn.disabled = true;
   try {
     const r = await fetch("/api/move", {
@@ -665,7 +588,7 @@ async function doMove(dir) {
     } else {
       const pos = data.position || {};
       fb.className = "move-feedback ok";
-      fb.textContent = `D\u00e9plac\u00e9 ${DIR_LABELS[dir]} \u2192 (${pos.x}, ${pos.y}) | \u26a1 ${data.energy ?? "?"}/${data.maxEnergy ?? "?"}`;
+      fb.textContent = `Déplacé ${DIR_LABELS[dir]} → (${pos.x}, ${pos.y}) | ⚡ ${data.energy ?? "?"}/${data.maxEnergy ?? "?"}`;
       refreshMap();
       refresh();
     }
@@ -729,8 +652,9 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         elif self.path == "/api/data":
             try:
                 resources_raw = client.get_resources()
-                time.sleep(0.5) 
-                offers = client.get_offers()
+
+                # ── Offres via cache broker (zéro appel REST) ──────────────
+                offers = broker.get_cached_offers()
 
                 stock = {}
                 if isinstance(resources_raw, list):
@@ -776,37 +700,31 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/api/move":
             try:
-                length = int(self.headers.get("Content-Length", 0))
-                body = json.loads(self.rfile.read(length)) if length else {}
+                length    = int(self.headers.get("Content-Length", 0))
+                body      = json.loads(self.rfile.read(length)) if length else {}
                 direction = body.get("direction", "")
-                valid = {"N","S","E","W","NW","NE","SW","SE"}
+                valid     = {"N","S","E","W","NW","NE","SW","SE"}
                 if direction not in valid:
                     self._json_response({"error": f"Direction invalide: {direction}"}, 400)
                     return
                 res = client.move(direction)
-                # Sync map: merge cells into map server
                 try:
                     map_raw = requests.get(MAP_SYNC_URL, timeout=2)
-                    if map_raw.status_code == 200:
-                        map_data = map_raw.json()
-                    else:
-                        map_data = {"all_cells": {}}
+                    map_data = map_raw.json() if map_raw.status_code == 200 else {"all_cells": {}}
                 except Exception:
                     map_data = {"all_cells": {}}
                 cells = map_data.get("all_cells", {})
                 pos = res.get("position")
                 if pos:
                     key = f"{pos['x']},{pos['y']}"
-                    existing = cells.get(key, {})
-                    merged = {**existing, **pos}
+                    merged = {**cells.get(key, {}), **pos}
                     merged.pop("ships", None)
                     cells[key] = merged
-                    map_data["ship_position"] = [pos["x"], pos["y"]]
-                    map_data["current_cell"] = pos
+                    map_data["ship_position"]  = [pos["x"], pos["y"]]
+                    map_data["current_cell"]   = pos
                 for cell in res.get("discoveredCells", []):
                     key = f"{cell['x']},{cell['y']}"
-                    existing = cells.get(key, {})
-                    merged = {**existing, **cell}
+                    merged = {**cells.get(key, {}), **cell}
                     merged.pop("ships", None)
                     cells[key] = merged
                 map_data["all_cells"] = cells
@@ -824,9 +742,11 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-  port = int(os.environ.get("PORT", PORT))
-  server = http.server.HTTPServer(("", port), DashboardHandler)
-  try:
-      server.serve_forever()
-  except KeyboardInterrupt:
-      server.server_close()
+    port = int(os.environ.get("PORT", PORT))
+    server = http.server.HTTPServer(("", port), DashboardHandler)
+    print(f"🌐 Dashboard sur http://localhost:{port}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        broker.stop()
+        server.server_close()

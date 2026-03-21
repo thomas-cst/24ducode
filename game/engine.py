@@ -24,6 +24,14 @@ class GameEngine:
         # Affichage des infos joueur
         details = self.client.get_player_details()
         self.broker.start()
+        time.sleep(2)  # laisser le temps à l'API de souffler
+
+        try:
+            initial_offers = self.client.get_offers()
+            self.broker.seed_cache(initial_offers)
+        except Exception as e:
+            print(f"⚠️  Impossible d'initialiser le cache marché : {e}")
+            print("   Le cache se remplira au fil des messages broker.")
 
         # On extrait le nom de l'île de départ
         self.home_name = details.get('home', {}).get('name', '')
