@@ -198,11 +198,17 @@ HTML_PAGE = r"""<!DOCTYPE html>
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 16px;
-    overflow: auto;
+    padding: 0;
+    overflow: hidden;
     position: relative;
+    display: inline-block;
   }
-  .map-wrapper canvas { display: block; image-rendering: pixelated; }
+  .map-wrapper canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    image-rendering: pixelated;
+  }
   .map-legend {
     display: flex;
     gap: 16px;
@@ -217,7 +223,41 @@ HTML_PAGE = r"""<!DOCTYPE html>
     border-radius: 3px;
     display: inline-block;
   }
-  .map-stats { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+  .map-stats {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .map-controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .map-controls button {
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card);
+    color: var(--text);
+    font-size: 1.1rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .map-controls button:hover { background: var(--border); }
+  .map-controls .zoom-level {
+    font-size: 0.85rem;
+    color: var(--muted);
+    min-width: 40px;
+    text-align: center;
+  }
+  .map-wrapper canvas {
+    cursor: grab;
+  }
+  .map-wrapper canvas:active {
+    cursor: grabbing;
+  }
 
   .upgrade-card {
     background: var(--card);
@@ -288,6 +328,63 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .move-feedback.err { background: rgba(239,83,80,0.1);   color: var(--red); }
   .move-feedback.idle { background: rgba(255,255,255,0.03); color: var(--muted); }
 
+  /* Trade forms */
+  .sell-form {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+  .sell-form .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sell-form label {
+    font-size: 0.8rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .sell-form select,
+  .sell-form input {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+  .sell-form select:focus,
+  .sell-form input:focus { border-color: var(--accent); outline: none; }
+  .btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: opacity 0.12s;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+  .btn-sell { background: var(--orange); color: var(--bg); }
+  .btn-buy { background: var(--green); color: var(--bg); }
+  .btn-delete { background: var(--red); color: #fff; }
+  .btn-sm { padding: 4px 10px; font-size: 0.8rem; }
+  .trade-feedback {
+    font-size: 0.85rem;
+    min-height: 24px;
+    margin-top: 8px;
+  }
+  .trade-feedback.ok { color: var(--green); }
+  .trade-feedback.err { color: var(--red); }
+
   @media (max-width: 600px) {
     body { padding: 12px; }
     .res-card .qty { font-size: 1.8rem; }
@@ -304,8 +401,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
 <div class="section">
   <h2>Map</h2>
-  <div class="map-wrapper">
+  <div class="map-controls">
+    <button id="zoom-out" title="Dézoomer">−</button>
+    <span class="zoom-level" id="zoom-level">×10</span>
+    <button id="zoom-in" title="Zoomer">+</button>
+    <button id="zoom-reset" title="Réinitialiser">Reset</button>
+  </div>
+  <div class="map-wrapper" id="map-viewport">
     <canvas id="map-canvas"></canvas>
+  </div>
+  <div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:10px">
     <div class="map-legend" id="map-legend"></div>
     <div class="map-stats" id="map-stats"></div>
   </div>
@@ -333,7 +438,31 @@ HTML_PAGE = r"""<!DOCTYPE html>
 </div>
 
 <div class="section">
-  <h2>Offres du marché <small style="font-size:0.7rem;color:var(--muted)">(temps réel via broker)</small></h2>
+  <h2>Vendre une ressource</h2>
+  <div class="sell-form">
+    <div class="field">
+      <label>Ressource</label>
+      <select id="sell-resource">
+        <option value="FERONIUM">Feronium</option>
+        <option value="BOISIUM">Boisium</option>
+        <option value="CHARBONIUM">Charbonium</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Quantité</label>
+      <input id="sell-qty" type="number" min="1" value="1" style="width:90px">
+    </div>
+    <div class="field">
+      <label>Prix / unité</label>
+      <input id="sell-price" type="number" min="1" value="1" style="width:90px">
+    </div>
+    <button class="btn btn-sell" id="sell-btn">Mettre en vente</button>
+  </div>
+  <div class="trade-feedback" id="sell-feedback"></div>
+</div>
+
+<div class="section">
+  <h2>Offres du marché</h2>
   <table id="market-table">
     <thead>
       <tr>
@@ -342,10 +471,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <th>Quantité</th>
         <th>Prix / unité</th>
         <th>Total</th>
+        <th>Action</th>
       </tr>
     </thead>
     <tbody id="market-body">
-      <tr><td colspan="5" style="text-align:center;color:var(--muted)">Chargement...</td></tr>
+      <tr><td colspan="6" style="text-align:center;color:var(--muted)">Chargement...</td></tr>
     </tbody>
   </table>
 </div>
@@ -421,7 +551,7 @@ async function refresh() {
 
     const tbody = document.getElementById("market-body");
     if (offers.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted)">Le marché est vide.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted)">Le march\u00e9 est vide.</td></tr>`;
     } else {
       const sorted = [...offers].sort((a, b) => {
         const aOurs = (a.owner?.name === TEAM) ? 0 : 1;
@@ -434,12 +564,19 @@ async function refresh() {
         const isOurs   = o.owner?.name === TEAM;
         const rt       = o.resourceType;
         const tagClass = `tag-${rt.toLowerCase()}`;
+        let actionBtn = '';
+        if (isOurs) {
+          actionBtn = `<button class="btn btn-delete btn-sm" onclick="deleteOffer('${o.id}')">Supprimer</button>`;
+        } else {
+          actionBtn = `<button class="btn btn-buy btn-sm" onclick="buyOffer('${o.id}', ${o.quantityIn}, '${rt}')">Acheter</button>`;
+        }
         return `<tr class="${isOurs ? 'ours' : ''}">
           <td><span class="tag ${tagClass}">${LABELS[rt] || rt}</span></td>
           <td>${o.owner?.name || "?"}${isOurs ? ' <span class="tag tag-nous">NOUS</span>' : ''}</td>
           <td>${o.quantityIn?.toLocaleString("fr-FR")}</td>
           <td>${o.pricePerResource} OR</td>
           <td>${(o.quantityIn * o.pricePerResource).toLocaleString("fr-FR")} OR</td>
+          <td>${actionBtn}</td>
         </tr>`;
       }).join("");
     }
@@ -479,12 +616,46 @@ async function refresh() {
   }
 }
 
-// ── Map ────────────────────────────────────────────────────────────────────────
-const CELL_SIZE = 6;
-const ZONE_COLORS = ["#1a3a5c","#1a4a4a","#3a1a4a","#1a3a1a","#4a1a1a"];
-const ZONE_COLORS_BRIGHT = ["#2980b9","#16a085","#8e44ad","#27ae60","#c0392b"];
+// Map rendu
+let cellSize = 10;
+const CELL_SIZE_MIN = 2;
+const CELL_SIZE_MAX = 24;
+let CELL_SIZE_DEFAULT = 10;
+let lastMapData = null;
+
+// Pan state
+let panX = 0, panY = 0;
+let isPanning = false, panStartX = 0, panStartY = 0;
+
+function clampPan() {
+  const canvas = document.getElementById("map-canvas");
+  const vp = document.getElementById("map-viewport");
+  if (!canvas || !vp) return;
+  const vpW = vp.clientWidth, vpH = vp.clientHeight;
+  const cW = canvas.width, cH = canvas.height;
+  if (cW <= vpW) { panX = Math.max(0, Math.min(panX, vpW - cW)); }
+  else { panX = Math.max(vpW - cW, Math.min(panX, 0)); }
+  if (cH <= vpH) { panY = Math.max(0, Math.min(panY, vpH - cH)); }
+  else { panY = Math.max(vpH - cH, Math.min(panY, 0)); }
+}
+const ZONE_COLORS = [
+  "#1a3a5c",
+  "#1a4a4a",
+  "#3a1a4a",
+  "#1a3a1a",
+  "#4a1a1a",
+];
+const ZONE_COLORS_BRIGHT = [
+  "#2980b9",
+  "#16a085",
+  "#8e44ad",
+  "#27ae60",
+  "#c0392b",
+];
 
 function renderMap(mapData) {
+  if (mapData) lastMapData = mapData;
+  else mapData = lastMapData;
   const canvas = document.getElementById("map-canvas");
   if (!canvas || !mapData) return;
   const ctx  = canvas.getContext("2d");
@@ -503,34 +674,69 @@ function renderMap(mapData) {
   const minX = Math.min(...xs), maxX = Math.max(...xs);
   const minY = Math.min(...ys), maxY = Math.max(...ys);
   const w = maxX - minX + 1, h = maxY - minY + 1;
-  canvas.width  = w * CELL_SIZE;
-  canvas.height = h * CELL_SIZE;
+
+  // Wrapper: auto-fit cell size to fill parent width (only on first render)
+  const vp = document.getElementById("map-viewport");
+  if (!vp.dataset.locked) {
+    vp.style.width  = "100%";
+    const vpW = vp.clientWidth;
+    const fitCS = vpW / w;
+    CELL_SIZE_DEFAULT = fitCS;
+    if (cellSize < fitCS) { cellSize = fitCS; updateZoomLabel(); }
+    vp.dataset.locked = "1";
+    vp.dataset.fixedW = vp.clientWidth;
+  }
+  const CS = cellSize;
+
+  canvas.width = Math.ceil(w * CS);
+  canvas.height = Math.ceil(h * CS);
+
+  // Keep wrapper at fixed size
+  vp.style.width  = vp.dataset.fixedW + "px";
+  vp.style.height = "800px";
+
+  clampPan();
+  canvas.style.transform = `translate(${panX}px, ${panY}px)`;
+
   ctx.fillStyle = "#0a1018";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const zonesFound = new Set();
   for (const c of coords) {
-    const px   = (c.x - minX) * CELL_SIZE;
-    const py   = (c.y - minY) * CELL_SIZE;
+    const px = (c.x - minX) * CS;
+    const py = (c.y - minY) * CS;
     const type = c.data.type || "SEA";
     const zone = c.data.zone || 1;
     zonesFound.add(zone);
-    if (type === "SAND")       { ctx.fillStyle = "#f1c40f"; }
-    else if (type === "ROCKS") { ctx.fillStyle = "#7f8c8d"; }
-    else                       { ctx.fillStyle = ZONE_COLORS[(zone-1) % ZONE_COLORS.length]; }
-    ctx.fillRect(px, py, CELL_SIZE, CELL_SIZE);
+
+    if (type === "SAND") {
+      ctx.fillStyle = "#f1c40f";
+      ctx.fillRect(px, py, CS, CS);
+    } else if (type === "ROCKS") {
+      ctx.fillStyle = "#7f8c8d";
+      ctx.fillRect(px, py, CS, CS);
+    } else {
+      const idx = ((zone - 1) % ZONE_COLORS.length);
+      ctx.fillStyle = ZONE_COLORS[idx];
+      ctx.fillRect(px, py, CS, CS);
+    }
   }
   if (shipPos) {
     let sx, sy;
-    if (Array.isArray(shipPos))        { sx = shipPos[0]; sy = shipPos[1]; }
-    else if (shipPos.x !== undefined)  { sx = shipPos.x;  sy = shipPos.y; }
-    if (sx !== null && sx !== undefined) {
-      const px = (sx - minX) * CELL_SIZE;
-      const py = (sy - minY) * CELL_SIZE;
-      const cx = px + CELL_SIZE/2, cy2 = py + CELL_SIZE/2;
-      ctx.beginPath(); ctx.arc(cx, cy2, CELL_SIZE * 1.2, 0, Math.PI*2);
-      ctx.fillStyle = "#e74c3c"; ctx.fill();
-      ctx.beginPath(); ctx.arc(cx, cy2, CELL_SIZE * 0.7, 0, Math.PI*2);
-      ctx.fillStyle = "#fff"; ctx.fill();
+    if (Array.isArray(shipPos)) { sx = shipPos[0]; sy = shipPos[1]; }
+    else if (shipPos.x !== undefined) { sx = shipPos.x; sy = shipPos.y; }
+    else { sx = null; sy = null; }
+    if (sx !== null) {
+      const px = (sx - minX) * CS;
+      const py = (sy - minY) * CS;
+      const cx = px + CS/2, cy2 = py + CS/2;
+      ctx.beginPath();
+      ctx.arc(cx, cy2, CS * 1.2, 0, Math.PI*2);
+      ctx.fillStyle = "#e74c3c";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, cy2, CS * 0.7, 0, Math.PI*2);
+      ctx.fillStyle = "#fff";
+      ctx.fill();
     }
   }
   const legend = document.getElementById("map-legend");
@@ -614,6 +820,111 @@ document.getElementById("move-send").addEventListener("click", submitMove);
 document.getElementById("move-input").addEventListener("keydown", (e) => {
   if (e.key === "Enter") { e.preventDefault(); submitMove(); }
 });
+
+// Zoom — simple, no recentering
+function updateZoomLabel() {
+  document.getElementById("zoom-level").textContent = "×" + cellSize;
+}
+function zoomIn()  { if (cellSize < CELL_SIZE_MAX) { cellSize++; updateZoomLabel(); renderMap(); } }
+function zoomOut() {
+  if (cellSize <= CELL_SIZE_MIN) return;
+  cellSize--;
+  updateZoomLabel();
+  renderMap();
+}
+function zoomReset() { cellSize = CELL_SIZE_DEFAULT; panX = 0; panY = 0; updateZoomLabel(); renderMap(); }
+
+document.getElementById("zoom-in").addEventListener("click", zoomIn);
+document.getElementById("zoom-out").addEventListener("click", zoomOut);
+document.getElementById("zoom-reset").addEventListener("click", zoomReset);
+
+// Drag to pan
+const mapViewport = document.getElementById("map-viewport");
+mapViewport.addEventListener("mousedown", (e) => {
+  isPanning = true;
+  panStartX = e.clientX - panX;
+  panStartY = e.clientY - panY;
+  e.preventDefault();
+});
+window.addEventListener("mousemove", (e) => {
+  if (!isPanning) return;
+  panX = e.clientX - panStartX;
+  panY = e.clientY - panStartY;
+  clampPan();
+  const canvas = document.getElementById("map-canvas");
+  if (canvas) canvas.style.transform = `translate(${panX}px, ${panY}px)`;
+});
+window.addEventListener("mouseup", () => { isPanning = false; });
+
+// Center map on ship initially
+function centerOnShip() {
+  const data = lastMapData;
+  if (!data || !data.ship_position) return;
+  const sp = data.ship_position;
+  const sx = Array.isArray(sp) ? sp[0] : sp.x;
+  const sy = Array.isArray(sp) ? sp[1] : sp.y;
+  if (sx === undefined) return;
+  const cells = data.all_cells || {};
+  const keys = Object.keys(cells);
+  if (!keys.length) return;
+  const allX = keys.map(k => +k.split(",")[0]);
+  const allY = keys.map(k => +k.split(",")[1]);
+  const minX = Math.min(...allX), minY = Math.min(...allY);
+  const vp = document.getElementById("map-viewport");
+  const vpW = vp.clientWidth, vpH = vp.clientHeight;
+  panX = vpW / 2 - (sx - minX) * cellSize - cellSize / 2;
+  panY = vpH / 2 - (sy - minY) * cellSize - cellSize / 2;
+  clampPan();
+}
+
+const _origRefreshMap = refreshMap;
+refreshMap = async function() {
+  await _origRefreshMap();
+};
+
+// ===== SELL =====
+document.getElementById("sell-btn").addEventListener("click", async () => {
+  const fb = document.getElementById("sell-feedback");
+  const btn = document.getElementById("sell-btn");
+  const rt = document.getElementById("sell-resource").value;
+  const qty = parseInt(document.getElementById("sell-qty").value);
+  const price = parseInt(document.getElementById("sell-price").value);
+  if (!qty || qty < 1 || !price || price < 1) { fb.className="trade-feedback err"; fb.textContent="Quantit\u00e9 et prix doivent \u00eatre >= 1"; return; }
+  btn.disabled = true;
+  fb.className = "trade-feedback"; fb.textContent = "Mise en vente...";
+  try {
+    const r = await fetch("/api/sell", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({resourceType:rt, quantity:qty, price:price})});
+    const data = await r.json();
+    if (data.error) { fb.className="trade-feedback err"; fb.textContent=data.error; }
+    else { fb.className="trade-feedback ok"; fb.textContent=`Offre cr\u00e9\u00e9e : ${qty} ${LABELS[rt]} \u00e0 ${price} OR/u`; refresh(); }
+  } catch(e) { fb.className="trade-feedback err"; fb.textContent="Erreur: "+e.message; }
+  btn.disabled = false;
+});
+
+// ===== BUY =====
+async function buyOffer(offerId, maxQty, rt) {
+  const qty = prompt(`Combien de ${LABELS[rt] || rt} acheter ? (max ${maxQty})`, maxQty);
+  if (!qty) return;
+  const n = parseInt(qty);
+  if (!n || n < 1) return;
+  try {
+    const r = await fetch("/api/buy", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({offerId, quantity:n})});
+    const data = await r.json();
+    if (data.error) { alert("Erreur: " + data.error); }
+    else { alert(`Achat r\u00e9ussi !`); refresh(); }
+  } catch(e) { alert("Erreur: "+e.message); }
+}
+
+// ===== DELETE OFFER =====
+async function deleteOffer(offerId) {
+  if (!confirm("Supprimer cette offre ?")) return;
+  try {
+    const r = await fetch("/api/delete-offer", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({offerId})});
+    const data = await r.json();
+    if (data.error) { alert("Erreur: " + data.error); }
+    else { refresh(); }
+  } catch(e) { alert("Erreur: "+e.message); }
+}
 
 refresh();
 refreshMap();
@@ -736,6 +1047,54 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             except Exception as e:
                 traceback.print_exc()
                 self._json_response({"error": str(e)}, 500)
+        elif self.path == "/api/sell":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(length)) if length else {}
+                rt = body.get("resourceType", "")
+                qty = int(body.get("quantity", 0))
+                price = int(body.get("price", 0))
+                if rt not in ("FERONIUM", "BOISIUM", "CHARBONIUM"):
+                    self._json_response({"error": f"Ressource invalide: {rt}"}, 400)
+                    return
+                if qty < 1 or price < 1:
+                    self._json_response({"error": "Quantit\u00e9 et prix doivent \u00eatre >= 1"}, 400)
+                    return
+                res = client.create_offer(rt, qty, price)
+                self._json_response(res)
+            except Exception as e:
+                traceback.print_exc()
+                self._json_response({"error": str(e)}, 500)
+
+        elif self.path == "/api/buy":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(length)) if length else {}
+                offer_id = body.get("offerId", "")
+                qty = int(body.get("quantity", 0))
+                if not offer_id or qty < 1:
+                    self._json_response({"error": "offerId et quantity requis"}, 400)
+                    return
+                res = client.buy_offer(offer_id, qty)
+                self._json_response(res)
+            except Exception as e:
+                traceback.print_exc()
+                self._json_response({"error": str(e)}, 500)
+
+        elif self.path == "/api/delete-offer":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(length)) if length else {}
+                offer_id = body.get("offerId", "")
+                if not offer_id:
+                    self._json_response({"error": "offerId requis"}, 400)
+                    return
+                client.delete_offer(offer_id)
+                self._json_response({"ok": True})
+            except Exception as e:
+                traceback.print_exc()
+                self._json_response({"error": str(e)}, 500)
+
         else:
             self.send_response(404)
             self.end_headers()
