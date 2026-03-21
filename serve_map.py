@@ -23,6 +23,25 @@ class SimpleHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b"Not found.")
 
+    def do_POST(self):
+        if self.path == f"/{FILENAME}":
+            content_length = int(self.headers.get('Content-Length', 0))
+            if content_length == 0:
+                self.send_response(400)
+                self.end_headers()
+                self.wfile.write(b"No data received.")
+                return
+            data = self.rfile.read(content_length)
+            with open(FILENAME, "wb") as f:
+                f.write(data)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"File uploaded.")
+        else:
+            self.send_response(404)
+            self.end_headers()
+            self.wfile.write(b"Not found.")
+
 if __name__ == "__main__":
     print(f"Serving {FILENAME} on http://0.0.0.0:{PORT}/{FILENAME}")
     with socketserver.TCPServer(("", PORT), SimpleHTTPRequestHandler) as httpd:
