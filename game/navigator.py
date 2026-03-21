@@ -19,7 +19,7 @@ class Navigator:
         print("\nPILOTAGE MANUEL (Z,Q,S,D | A,E,W,C)")
         print("Marché : 'm': voir offres | 'sell': bot vendre | 'cancel': annuler vente | 'a': acheter")
         print("Broker : 'broker': activer/désactiver le broker")
-        print("Infos : 'r': ressources | 'or': argent")
+        print("Infos : 'r': ressources | 'or': argent | 'map': carte")
         print("Commandes : 'u': upgrade entrepôt | 'b': upgrade bateau | 'pay': taxes | 'exit': quitter")
   
         
@@ -37,6 +37,7 @@ class Navigator:
             if touche == "broker": return "BROKER_TOGGLE"
             if touche == "r": return "SHOW_RESOURCES"
             if touche == "or": return "SHOW_GOLD"
+            if touche == "map": return "SHOW_MAP"
             if touche in self.key_map:
                 return self.key_map[touche]
             print("Touche invalide !")
