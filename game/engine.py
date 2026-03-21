@@ -16,14 +16,14 @@ class GameEngine:
         self.home_name = ''
         self.game_map = GameMap()
         self.discovered_islands = set()  # noms des îles validées
-        self.seller = SmartSeller(self.client, team_name="CPT")
-        self.buyer = SmartBuyer(self.client, team_name="CPT")
-        self.broker = BrokerListener()
+        self.broker = BrokerListener(verbose=False)  # true pour toute la data du broker
+        self.seller = SmartSeller(self.client, team_name="CPT", broker=self.broker)
+        self.buyer  = SmartBuyer(self.client,  team_name="CPT", broker=self.broker)
 
     def run(self):
         # Affichage des infos joueur
         details = self.client.get_player_details()
-        print(f"ID équipe : {details['id']}")
+        self.broker.start()
 
         # On extrait le nom de l'île de départ
         self.home_name = details.get('home', {}).get('name', '')
@@ -167,10 +167,12 @@ class GameEngine:
                 continue
 
             if direction == "BROKER_TOGGLE":
-                if self.broker._running:
-                    self.broker.stop()
-                else:
+                if not self.broker._running:
                     self.broker.start()
+                else:
+                    self.broker.verbose = not self.broker.verbose
+                    state = "ON 🔊" if self.broker.verbose else "OFF 🔇"
+                    print(f"📡 Broker logs : {state}")
                 continue
 
             if direction == "SHOW_RESOURCES":
@@ -216,6 +218,21 @@ class GameEngine:
                     print("✅ Achat réussi ! Les ressources sont dans votre entrepôt.")
                 except Exception as e:
                     print(f"❌ Erreur lors de l'achat : {e}")
+                continue
+
+            if direction == "SMART_BUY":
+                print("\n🛒 ACHAT INTELLIGENT (BOT)")
+                try:
+                    rtype = input("Ressource à acheter (BOISIUM/FERONIUM/CHARBONIUM) : ").strip().upper()
+                    qty = int(input("Quantité totale à acheter : "))
+                    max_price = int(input("Prix max par unité (OR) : "))
+                    confirm = input(f"Lancer l'achat de {qty} {rtype} à max {max_price} OR/u avec le bot ? (o/n) : ").strip().lower()
+                    if confirm in ("o", "oui", "y", "yes"):
+                        self.buyer.buy(rtype, qty, max_price)
+                    else:
+                        print("Achat annulé.")
+                except Exception as e:
+                    print(f"❌ Erreur lors de l'achat intelligent : {e}")
                 continue
 
             if direction == "UPGRADE_SHIP":
