@@ -1,77 +1,199 @@
-CELL_SYMBOLS = {
-    "SEA": "~",
-    "SAND": "░",
-    "ROCKS": "#",
-}
 
+# Version simplifiée : juste une fonction pour générer l'état courant de la map
+
+import json
+import os
+
+MAP_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "map.json")
 
 class GameMap:
     def __init__(self):
-        self.cells = {}          # {(x, y): cell_data}
-        self.ship_pos = None     # (x, y)
+        self.ship_position = None
+        self.current_cell = None
+        self.visible_cells = {}
+        self.all_cells = {}  # {(x, y): cell_data} — toutes les cases découvertes
+        self.load()
 
     def update(self, move_response):
-        """Met à jour la carte avec la réponse de /ship/move."""
-        for cell in move_response.get("discoveredCells", []):
-            key = (cell["x"], cell["y"])
-            self.cells[key] = cell
-
-        pos = move_response.get("position")
+        """
+        Met à jour l'état de la map à partir de la réponse de /ship/move.
+        """
+        self.visible_cells = {}
+        pos = move_response.get('position')
         if pos:
-            self.ship_pos = (pos["x"], pos["y"])
-            self.cells[self.ship_pos] = pos
+            self.ship_position = (pos['x'], pos['y'])
+            self.current_cell = pos
+            self.visible_cells[(pos['x'], pos['y'])] = pos
+            self.all_cells[(pos['x'], pos['y'])] = pos
+        for cell in move_response.get('discoveredCells', []):
+            key = (cell['x'], cell['y'])
+            self.visible_cells[key] = cell
+            self.all_cells[key] = cell
 
-    def add_cell(self, cell):
-        self.cells[(cell["x"], cell["y"])] = cell
+    def get_state(self):
+        """
+        Retourne l'état courant sous forme de dictionnaire.
+        """
+        return {
+            'ship_position': self.ship_position,
+            'current_cell': self.current_cell,
+            'visible_cells': self.visible_cells
+        }
 
-    def display(self, energy=None):
-        """Affiche la carte en ASCII dans le terminal."""
-        if not self.cells:
-            print("Carte vide — aucune cellule découverte.")
+    def get_all_cells(self):
+        """
+        Retourne toutes les cases découvertes sous forme de dictionnaire {(x, y): cell_data}
+        """
+        return self.all_cells
+
+    def print_state(self):
+        import json
+        state = self.get_state()
+        # On convertit les clés tuples (x, y) en strings "x,y" pour le JSON
+        state['visible_cells'] = {f"{k[0]},{k[1]}": v for k, v in state['visible_cells'].items()}
+        print(json.dumps(state, indent=2, ensure_ascii=False))
+    def save(self):
+        """
+        Sauvegarde la map dans map.json en fusionnant avec les données existantes.
+        """
+        existing = {}
+        if os.path.exists(MAP_FILE):
+            with open(MAP_FILE, "r") as f:
+                existing = json.load(f)
+
+        # Fusionner all_cells (clé = "x,y" en string pour JSON)
+        saved_cells = existing.get("all_cells", {})
+        for (x, y), cell_data in self.all_cells.items():
+            saved_cells[f"{x},{y}"] = cell_data
+        
+        data = {
+            "ship_position": self.ship_position,
+            "current_cell": self.current_cell,
+            "all_cells": saved_cells
+        }
+
+        with open(MAP_FILE, "w") as f:
+            json.dump(data, f, indent=2)
+
+    def load(self):
+        """
+        Charge la map depuis map.json si le fichier existe.
+        """
+        if not os.path.exists(MAP_FILE):
             return
-    def save(self, filename="map.json"):
-        import json
-        with open(filename, "w") as f:
-            json.dump({"cells": list(self.cells.values()), "ship_pos": self.ship_pos}, f)
 
-    def load(self, filename="map.json"):
-        import json
-        try:
-            with open(filename) as f:
-                data = json.load(f)
-                self.cells = {(c["x"], c["y"]): c for c in data["cells"]}
-                self.ship_pos = tuple(data["ship_pos"]) if data["ship_pos"] else None
-        except FileNotFoundError:
-            pass
+        with open(MAP_FILE, "r") as f:
+            content = f.read().strip()
+            if not content:
+                return
+            data = json.loads(content)
 
-        xs = [pos[0] for pos in self.cells]
-        ys = [pos[1] for pos in self.cells]
-        min_x, max_x = min(xs), max(xs)
-        min_y, max_y = min(ys), max(ys)
+        self.ship_position = data.get("ship_position")
+        self.current_cell = data.get("current_cell")
+        for key, cell_data in data.get("all_cells", {}).items():
+            x, y = key.split(",")
+            self.all_cells[(int(x), int(y))] = cell_data
 
-        # En-tête avec coordonnées X
+    def display(self):
+        """
+        Affiche la map complète dans le terminal avec des symboles.
+        """
+        if not self.all_cells:
+            print("🗺️  Aucune case découverte.")
+            return
+
+        # Couleurs ANSI
+        RESET = "\033[0m"
+        BG_BLUE = "\033[44m"       # SEA
+        BG_YELLOW = "\033[43m"     # SAND (île)
+        FG_BLACK = "\033[30m"
+        FG_RED = "\033[91m"
+        FG_GREEN = "\033[92m"
+        FG_CYAN = "\033[96m"
+        FG_MAGENTA = "\033[95m"
+        FG_YELLOW = "\033[93m"
+        BOLD = "\033[1m"
+        DIM = "\033[2m"
+
+        # Couleurs de zone
+        ZONE_COLORS = [
+            "\033[44m",   # zone 1 - bleu
+            "\033[46m",   # zone 2 - cyan
+            "\033[45m",   # zone 3 - magenta
+            "\033[42m",   # zone 4 - vert
+            "\033[41m",   # zone 5 - rouge
+        ]
+
+        # Symboles par type de terrain
+        SYMBOLS = {
+            "SEA":  f"{FG_CYAN} ~ {RESET}",
+            "SAND": f"{BG_YELLOW}{FG_BLACK} ▓ {RESET}",
+        }
+        SHIP_SYMBOL   = f"{BOLD}{FG_GREEN} ⛵{RESET}"
+        ENEMY_SYMBOL  = f"{BOLD}{FG_RED} ☠ {RESET}"
+        UNKNOWN       = f"{DIM} · {RESET}"
+
+        def get_sea_symbol(zone):
+            """Colore la mer selon la zone."""
+            idx = (zone - 1) % len(ZONE_COLORS) if zone else 0
+            return f"{ZONE_COLORS[idx]}{FG_CYAN} ~ {RESET}"
+
+        # Bornes de la grille
+        all_x = [pos[0] for pos in self.all_cells]
+        all_y = [pos[1] for pos in self.all_cells]
+        min_x, max_x = min(all_x), max(all_x)
+        min_y, max_y = min(all_y), max(all_y)
+
+        # Zones découvertes
+        zones = set()
+        for cell in self.all_cells.values():
+            z = cell.get("zone")
+            if z:
+                zones.add(z)
+
+        # Légende
+        print(f"\n{BOLD}🗺️  CARTE DU MONDE{RESET}")
+        legend = f"  {SYMBOLS['SEA']} Mer  {SYMBOLS['SAND']} Île/Sable  {SHIP_SYMBOL} Toi  {ENEMY_SYMBOL} Ennemi  {UNKNOWN} Inconnu"
+        print(legend)
+        zone_legend = "  Zones: "
+        for z in sorted(zones):
+            idx = (z - 1) % len(ZONE_COLORS)
+            zone_legend += f"{ZONE_COLORS[idx]}  {z}  {RESET} "
+        print(zone_legend)
+        print(f"  Taille: {max_x - min_x + 1}x{max_y - min_y + 1} | Cases découvertes: {len(self.all_cells)}\n")
+
+        # En-tête colonnes (X)
         header = "     "
         for x in range(min_x, max_x + 1):
-            header += f"{x:>4}"
+            header += f"{x:>3}"
         print(header)
+        print("     " + "───" * (max_x - min_x + 1))
 
-        # Lignes (y croissant vers le bas)
+        # Affichage ligne par ligne (Y croissant vers le bas)
+        ship_pos = tuple(self.ship_position) if self.ship_position else None
+
         for y in range(min_y, max_y + 1):
-            row = f"{y:>4} "
+            row = f"{y:>3} │"
             for x in range(min_x, max_x + 1):
-                if self.ship_pos and (x, y) == self.ship_pos:
-                    row += "  ⛵"
-                elif (x, y) in self.cells:
-                    cell_type = self.cells[(x, y)].get("type", "?")
-                    symbol = CELL_SYMBOLS.get(cell_type, "?")
-                    row += f"   {symbol}"
+                cell = self.all_cells.get((x, y))
+                if cell is None:
+                    row += UNKNOWN
+                elif ship_pos and (x, y) == ship_pos:
+                    row += SHIP_SYMBOL
                 else:
-                    row += "   ."
+                    ships = cell.get("ships", [])
+                    if ships:
+                        row += ENEMY_SYMBOL
+                    else:
+                        cell_type = cell.get("type", "SEA")
+                        if cell_type == "SAND":
+                            row += SYMBOLS["SAND"]
+                        else:
+                            row += get_sea_symbol(cell.get("zone"))
+            row += f" │{RESET}"
             print(row)
 
-        # Infos
-        print(f"\nPosition: {self.ship_pos}")
-        if energy is not None:
-            print(f"Énergie: {energy}")
-        print(f"Cellules découvertes: {len(self.cells)}")
-        print(f"  ~ = SEA   ░ = SAND   # = ROCKS   ⛵ = bateau")
+        print("     " + "───" * (max_x - min_x + 1))
+        if ship_pos:
+            print(f"  📍 Position: ({ship_pos[0]}, {ship_pos[1]})")
+        print()
