@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-=======
 
 # Version simplifiée : juste une fonction pour générer l'état courant de la map
 
@@ -8,7 +6,6 @@ import os
 
 MAP_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "map.json")
 
->>>>>>> 42fa6dbb5340d560e9356e456d569099e6a1b38f
 class GameMap:
     def __init__(self):
         self.ship_position = None
