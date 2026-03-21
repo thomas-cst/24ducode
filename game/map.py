@@ -99,24 +99,38 @@ class GameMap:
         # Couleurs ANSI
         RESET = "\033[0m"
         BG_BLUE = "\033[44m"       # SEA
-        BG_YELLOW = "\033[43m"     # SAND
-        BG_WHITE = "\033[47m"      # ROCKS
+        BG_YELLOW = "\033[43m"     # SAND (île)
         FG_BLACK = "\033[30m"
         FG_RED = "\033[91m"
         FG_GREEN = "\033[92m"
         FG_CYAN = "\033[96m"
         FG_MAGENTA = "\033[95m"
+        FG_YELLOW = "\033[93m"
         BOLD = "\033[1m"
+        DIM = "\033[2m"
+
+        # Couleurs de zone
+        ZONE_COLORS = [
+            "\033[44m",   # zone 1 - bleu
+            "\033[46m",   # zone 2 - cyan
+            "\033[45m",   # zone 3 - magenta
+            "\033[42m",   # zone 4 - vert
+            "\033[41m",   # zone 5 - rouge
+        ]
 
         # Symboles par type de terrain
         SYMBOLS = {
-            "SEA":   f"{BG_BLUE}{FG_CYAN} ≈ {RESET}",
-            "SAND":  f"{BG_YELLOW}{FG_BLACK} ░ {RESET}",
-            "ROCKS": f"{BG_WHITE}{FG_BLACK} ▲ {RESET}",
+            "SEA":  f"{FG_CYAN} ~ {RESET}",
+            "SAND": f"{BG_YELLOW}{FG_BLACK} ▓ {RESET}",
         }
-        SHIP_SYMBOL  = f"{BG_BLUE}{BOLD}{FG_GREEN} ⛵{RESET}"
-        ENEMY_SYMBOL = f"{BG_BLUE}{BOLD}{FG_RED} ☠ {RESET}"
-        UNKNOWN      = "\033[40m\033[90m · \033[0m"
+        SHIP_SYMBOL   = f"{BOLD}{FG_GREEN} ⛵{RESET}"
+        ENEMY_SYMBOL  = f"{BOLD}{FG_RED} ☠ {RESET}"
+        UNKNOWN       = f"{DIM} · {RESET}"
+
+        def get_sea_symbol(zone):
+            """Colore la mer selon la zone."""
+            idx = (zone - 1) % len(ZONE_COLORS) if zone else 0
+            return f"{ZONE_COLORS[idx]}{FG_CYAN} ~ {RESET}"
 
         # Bornes de la grille
         all_x = [pos[0] for pos in self.all_cells]
@@ -124,9 +138,22 @@ class GameMap:
         min_x, max_x = min(all_x), max(all_x)
         min_y, max_y = min(all_y), max(all_y)
 
+        # Zones découvertes
+        zones = set()
+        for cell in self.all_cells.values():
+            z = cell.get("zone")
+            if z:
+                zones.add(z)
+
         # Légende
         print(f"\n{BOLD}🗺️  CARTE DU MONDE{RESET}")
-        print(f"  {SYMBOLS['SEA']} Mer  {SYMBOLS['SAND']} Sable  {SYMBOLS['ROCKS']} Rochers  {SHIP_SYMBOL} Toi  {ENEMY_SYMBOL} Ennemi  {UNKNOWN} Inconnu")
+        legend = f"  {SYMBOLS['SEA']} Mer  {SYMBOLS['SAND']} Île/Sable  {SHIP_SYMBOL} Toi  {ENEMY_SYMBOL} Ennemi  {UNKNOWN} Inconnu"
+        print(legend)
+        zone_legend = "  Zones: "
+        for z in sorted(zones):
+            idx = (z - 1) % len(ZONE_COLORS)
+            zone_legend += f"{ZONE_COLORS[idx]}  {z}  {RESET} "
+        print(zone_legend)
         print(f"  Taille: {max_x - min_x + 1}x{max_y - min_y + 1} | Cases découvertes: {len(self.all_cells)}\n")
 
         # En-tête colonnes (X)
@@ -148,13 +175,15 @@ class GameMap:
                 elif ship_pos and (x, y) == ship_pos:
                     row += SHIP_SYMBOL
                 else:
-                    # Vérifier s'il y a des bateaux ennemis
                     ships = cell.get("ships", [])
                     if ships:
                         row += ENEMY_SYMBOL
                     else:
                         cell_type = cell.get("type", "SEA")
-                        row += SYMBOLS.get(cell_type, UNKNOWN)
+                        if cell_type == "SAND":
+                            row += SYMBOLS["SAND"]
+                        else:
+                            row += get_sea_symbol(cell.get("zone"))
             row += f" │{RESET}"
             print(row)
 
