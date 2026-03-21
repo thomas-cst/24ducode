@@ -39,6 +39,9 @@ class Navigator:
             if touche == "r": return "SHOW_RESOURCES"
             if touche == "or": return "SHOW_GOLD"
             if touche == "map": return "SHOW_MAP"
+            if touche == "auto": return "AUTO_EXPLORE"  # <-- NOUVELLE LIGNE
+            if touche.startswith("bot "): return touche.upper()
+
             if touche in self.key_map:
                 return self.key_map[touche]
             print("Touche invalide !")
