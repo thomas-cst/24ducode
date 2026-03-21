@@ -74,6 +74,7 @@ class GameEngine:
         for r in res:
             print(f"  {r['type']}: {r['quantity']}")
 
+        last_pos = None # Mémoire du bateau
         while True:
             # Demande de direction via Navigator
             direction = self.navigator.get_manual_move()
@@ -276,7 +277,133 @@ class GameEngine:
                     print(f"❌ Impossible d'améliorer le bateau : {e}")
                 
                 continue
-            
+
+            # --- BOT PILOTE AUTOMATIQUE ---
+            # --- BOT PILOTE AUTOMATIQUE (INTELLIGENT) ---
+            if isinstance(direction, str) and direction.startswith("BOT "):
+                parts = direction.split()
+                if len(parts) == 3:
+                    dir_bot = parts[1].upper() # N, S, E ou W
+                    try:
+                        steps = int(parts[2])
+                        print(f"\n🤖 PILOTE AUTO ACTIVÉ : Cap vers {dir_bot} pour {steps} cases...")
+                        
+                        # 1. Vérifier qu'on connaît notre position
+                        if not self.game_map.ship_position:
+                            print("⚠️ Position inconnue. Faites un pas manuel (Z,Q,S,D) pour initialiser le GPS !")
+                            continue
+                            
+                        cx, cy = self.game_map.ship_position
+                        
+                        # 2. Fixer la cible finale mathématiquement
+                        tx, ty = cx, cy
+                        if dir_bot == "N": ty -= steps
+                        elif dir_bot == "S": ty += steps
+                        elif dir_bot == "E": tx += steps
+                        elif dir_bot == "W": tx -= steps
+                        else:
+                            print("❌ Direction invalide. Utilisez N, S, E ou W.")
+                            continue
+
+                        print(f"🎯 Cible fixée en : ({tx}, {ty})")
+
+                        # 3. Lancer la navigation intelligente
+                        for i in range(steps):
+                            cx, cy = self.game_map.ship_position
+                            
+                            # Si on a atteint la cible plus tôt que prévu (peu probable mais sécurisé)
+                            if cx == tx and cy == ty:
+                                print("✅ Cible atteinte avec succès !")
+                                break
+                                
+                            print(f"\n👉 Étape {i+1}/{steps} en direction de ({tx}, {ty})...")
+                            
+                            # Le Cerveau calcule le meilleur pas pour esquiver les îles vers la cible
+                            dir_ia = self._get_next_step_to(cx, cy, tx, ty)
+                            
+                            res = self.client.move(dir_ia)
+                            self.game_map.update(res)
+                            cur_pos = res["position"]
+                            energy = res["energy"]
+                            
+                            self.game_map.display(self.discovered_islands)
+                            
+                            # SÉCURITÉ : Vraie distance de retour avec BFS + Marge de 5 pas
+                            ix, iy, safe_dist = self._get_nearest_target(cur_pos['x'], cur_pos['y'], target_type="ISLAND")
+                            if ix is None: safe_dist = 100
+                            
+                            print(f"📍 Pos: ({cur_pos['x']}, {cur_pos['y']}) | ⚡ Énergie: {energy} | 🏝️ Retour: {safe_dist} pas")
+                            
+                            if energy <= (safe_dist + 5 + 1):
+                                print("⚠️ ALERTE ROUGE : Énergie critique atteinte (Marge de 5 pas) !")
+                                print("🛑 Le bot s'arrête immédiatement pour vous laisser rentrer.")
+                                break
+                                
+                            if i < steps - 1:
+                                self._cooldown_timer()
+                                
+                        print("✅ Fin de la séquence automatique.")
+                    except Exception as e:
+                        print(f"❌ Erreur du bot : {e}")
+                else:
+                    print("❌ Commande invalide. Utilisez : bot [N/S/E/W] [nombre]")
+                continue
+
+            # --- INTELLIGENCE ARTIFICIELLE OPTIMISÉE ---
+            # --- INTELLIGENCE ARTIFICIELLE OPTIMISÉE (BFS) ---
+            if direction == "AUTO_EXPLORE":
+                print("\n🤖 [IA SMART] Activation du drone d'exploration... (Ctrl+C pour stopper)")
+                try:
+                    res = self.client.move("E") 
+                    
+                    while True:
+                        self.game_map.update(res)
+                        cur_pos = res["position"]
+                        energy = res["energy"]
+                        
+                        self.game_map.display(self.discovered_islands)
+                        
+                        cx, cy = cur_pos['x'], cur_pos['y']
+                        
+                        # 1. Calculer la VRAIE distance à l'île la plus proche (en contournant les murs)
+                        ix, iy, safe_dist = self._get_nearest_target(cx, cy, target_type="ISLAND")
+                        
+                        if ix is None:
+                            print("⚠️ Aucune île connue accessible ! Navigation à l'aveugle.")
+                            safe_dist = 100
+                            best_island = (0, 0)
+                        else:
+                            best_island = (ix, iy)
+                            
+                        print(f"📍 Pos: ({cx}, {cy}) | ⚡ Énergie: {energy}/60 | 🏝️ Retour: {safe_dist} pas")
+                        
+                        # 2. Le Cerveau choisit son mode avec votre marge de 5 PAS
+                        # On a besoin de safe_dist pour le retour, +5 de marge, +1 car le retour prendra un pas de plus au prochain mouvement
+                        if energy <= (safe_dist + 5 + 1): 
+                            print(f"⚠️ MODE SURVIE : Retour automatique vers l'île en {best_island}")
+                            tx, ty = best_island
+                        else:
+                            # 3. MODE CHASSE : On cherche la vraie case noire la plus proche !
+                            nx, ny, _ = self._get_nearest_target(cx, cy, target_type="UNKNOWN")
+                            if nx is not None:
+                                tx, ty = nx, ny
+                                print(f"🔎 MODE EXPLORATION : Cap sur la zone vierge en ({tx}, {ty})")
+                            else:
+                                print("🗺️ Plus de brouillard accessible dans la zone !")
+                                tx, ty = cx + 5, cy # Mouvement de secours
+                        
+                        # 4. Calcul du chemin avec Pathfinding
+                        dir_ia = self._get_next_step_to(cx, cy, tx, ty)
+                        
+                        self._cooldown_timer()
+                        res = self.client.move(dir_ia)
+                        
+                except KeyboardInterrupt:
+                    print("\n🛑 L'IA a été désactivée. Reprise du contrôle manuel.")
+                except Exception as e:
+                    print(f"\n❌ Erreur de l'IA : {e}")
+                continue
+
             if not direction: 
                 break
 
@@ -348,12 +475,14 @@ class GameEngine:
                 return
 
     def _get_island_positions(self):
-        """Retourne les positions de toutes les îles découvertes (validées)."""
+        """Retourne UNIQUEMENT les plages (SAND) pour ne pas viser la forêt."""
         positions = []
         for (x, y), cell in self.game_map.all_cells.items():
-            island = cell.get('island', {})
-            if island and island.get('name') in self.discovered_islands:
-                positions.append((x, y))
+            #On ne garde que le sable
+            if cell.get("type") == "SAND": 
+                island = cell.get('island', {})
+                if island and island.get('name') in self.discovered_islands:
+                    positions.append((x, y))
         return positions
 
     def _dist_nearest_island(self, cx, cy):
@@ -408,3 +537,67 @@ class GameEngine:
                 print(f"  ✗ Erreur : {e}")
         if paid:
             print("Bateau remorqué vers la base.")
+    
+    def _is_navigable(self, x, y):
+        """Vérifie si une case est praticable (Mer, Sable, ou Brouillard)."""
+        if (x, y) not in self.game_map.all_cells:
+            return True # Le brouillard est navigable (c'est notre but !)
+        cell_type = self.game_map.all_cells[(x, y)].get("type", "")
+        return cell_type in ["SEA", "OCEAN", "SAND", "PORT"]
+
+    def _get_nearest_target(self, start_x, start_y, target_type="UNKNOWN"):
+        """BFS avec un peu d'aléatoire pour ne pas toujours privilégier le Nord."""
+        from collections import deque
+        import random # 👈 ON AJOUTE CECI
+        
+        queue = deque([(start_x, start_y, 0)])
+        visited = {(start_x, start_y)}
+        
+        while queue:
+            cx, cy, dist = queue.popleft()
+            
+            if target_type == "UNKNOWN" and (cx, cy) not in self.game_map.all_cells:
+                return cx, cy, dist
+            if target_type == "ISLAND" and (cx, cy) in self._get_island_positions():
+                return cx, cy, dist
+                
+            if dist > 60:
+                continue
+
+            # 👈 LA CORRECTION EST ICI
+            directions = [(0, -1), (0, 1), (1, 0), (-1, 0)]
+            # Si on cherche du brouillard, on mélange les priorités (N, S, E, W) !
+            if target_type == "UNKNOWN":
+                random.shuffle(directions)
+
+            for dx, dy in directions:
+                nx, ny = cx + dx, cy + dy
+                if (nx, ny) not in visited:
+                    if self._is_navigable(nx, ny):
+                        visited.add((nx, ny))
+                        queue.append((nx, ny, dist + 1))
+                        
+        return None, None, 999
+
+    def _get_next_step_to(self, start_x, start_y, target_x, target_y):
+        """
+        Calcule SEULEMENT LE PROCHAIN PAS pour aller vers (target_x, target_y) avec BFS.
+        """
+        from collections import deque
+        queue = deque([((start_x, start_y), [])]) # File de tuples: (position, chemin_pris)
+        visited = {(start_x, start_y)}
+        directions = {"N": (0, -1), "S": (0, 1), "E": (1, 0), "W": (-1, 0)}
+        
+        while queue:
+            (cx, cy), path = queue.popleft()
+            
+            if cx == target_x and cy == target_y:
+                return path[0] if path else "E" # On retourne la première direction du chemin
+                
+            for dir_name, (dx, dy) in directions.items():
+                nx, ny = cx + dx, cy + dy
+                if (nx, ny) not in visited and self._is_navigable(nx, ny):
+                    visited.add((nx, ny))
+                    queue.append(((nx, ny), path + [dir_name]))
+                    
+        return "E" # Secours
