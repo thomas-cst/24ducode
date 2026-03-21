@@ -118,18 +118,22 @@ class GameEngine:
 
             if direction == "UPGRADE_SHIP":
                 try:
-                    # On récupère les infos du prochain niveau
                     next_lvl = self.client.get_ship_next_level()
                     
-                    # Extraction des données
-                    target_level_id = next_lvl.get("level", {}).get("id")
-                    target_level_name = next_lvl.get("level", {}).get("name")
+                    # 💡 Astuce de sioux : on fouille dans 'level' OU directement à la racine
+                    level_info = next_lvl.get("level", next_lvl) 
+                    target_level_id = level_info.get("id")
+                    target_level_name = level_info.get("name", "Bateau Inconnu")
                     cost = next_lvl.get("costResources", {})
                     
                     print(f"\n🚢 Prochain navire : {target_level_name} (Niveau {target_level_id})")
                     print(f"💰 Coût : FER {cost.get('FERONIUM', 0)}, BOIS {cost.get('BOISIUM', 0)}, CHAR {cost.get('CHARBONIUM', 0)}")
                     
-                    # Confirmation
+                    # Sécurité maximale : on bloque si on n'a toujours pas l'ID
+                    if target_level_id is None:
+                        print("🐛 Format inattendu du serveur ! Voici les données brutes :", next_lvl)
+                        continue
+
                     choix = input("👉 Voulez-vous construire ce bateau ? (o/n) : ").lower()
                     if choix == 'o':
                         self.client.upgrade_ship(target_level_id)
@@ -138,9 +142,9 @@ class GameEngine:
                         print("❌ Amélioration annulée.")
                 except Exception as e:
                     print(f"❌ Impossible d'améliorer le bateau : {e}")
+                
                 continue
-            # 👆 -------------------------------------- 👆
-
+            
             if not direction: 
                 break
 
