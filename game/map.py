@@ -14,85 +14,55 @@ class GameMap:
         self.all_cells = {}  # {(x, y): cell_data} — toutes les cases découvertes
         self.load()
 
+    
+
     def update(self, move_response):
-        """
-        Met à jour l'état de la map à partir de la réponse de /ship/move.
-        """
+        """Met à jour l'état de la map en utilisant des tuples (x, y)."""
         self.visible_cells = {}
         pos = move_response.get('position')
         if pos:
-            self.ship_position = (pos['x'], pos['y'])
+            coords = (pos['x'], pos['y']) # On utilise un tuple
+            self.ship_position = coords
             self.current_cell = pos
-            self.visible_cells[(pos['x'], pos['y'])] = pos
-            self.all_cells[(pos['x'], pos['y'])] = pos
+            self.visible_cells[coords] = pos
+            self.all_cells[coords] = pos
+
         for cell in move_response.get('discoveredCells', []):
-            key = (cell['x'], cell['y'])
-            self.visible_cells[key] = cell
-            self.all_cells[key] = cell
+            coords = (cell['x'], cell['y'])
+            self.visible_cells[coords] = cell
+            self.all_cells[coords] = cell
 
-    def get_state(self):
-        """
-        Retourne l'état courant sous forme de dictionnaire.
-        """
-        return {
-            'ship_position': self.ship_position,
-            'current_cell': self.current_cell,
-            'visible_cells': self.visible_cells
-        }
-
-    def get_all_cells(self):
-        """
-        Retourne toutes les cases découvertes sous forme de dictionnaire {(x, y): cell_data}
-        """
-        return self.all_cells
-
-    def print_state(self):
-        import json
-        state = self.get_state()
-        # On convertit les clés tuples (x, y) en strings "x,y" pour le JSON
-        state['visible_cells'] = {f"{k[0]},{k[1]}": v for k, v in state['visible_cells'].items()}
-        print(json.dumps(state, indent=2, ensure_ascii=False))
     def save(self):
-        """
-        Sauvegarde la map dans map.json en fusionnant avec les données existantes.
-        """
-        existing = {}
-        if os.path.exists(MAP_FILE):
-            with open(MAP_FILE, "r") as f:
-                existing = json.load(f)
-
-        # Fusionner all_cells (clé = "x,y" en string pour JSON)
-        saved_cells = existing.get("all_cells", {})
-        for (x, y), cell_data in self.all_cells.items():
-            saved_cells[f"{x},{y}"] = cell_data
+        """Sauvegarde TOUTES les cellules accumulées (historique + nouvelles)."""
+        # On convertit l'intégralité de all_cells (chargées + nouvelles)
+        cells_to_save = {f"{k[0]},{k[1]}": v for k, v in self.all_cells.items()}
         
         data = {
             "ship_position": self.ship_position,
             "current_cell": self.current_cell,
-            "all_cells": saved_cells
+            "all_cells": cells_to_save
         }
-
-        with open(MAP_FILE, "w") as f:
-            json.dump(data, f, indent=2)
+        with open(MAP_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        print(f"💾 Sauvegarde réussie : {len(self.all_cells)} cases dans le registre.")
 
     def load(self):
-        """
-        Charge la map depuis map.json si le fichier existe.
-        """
-        if not os.path.exists(MAP_FILE):
+        """Charge le JSON et convertit les clés strings en tuples (x, y)."""
+        if not os.path.exists(MAP_FILE) or os.path.getsize(MAP_FILE) == 0:
             return
 
         with open(MAP_FILE, "r") as f:
-            content = f.read().strip()
-            if not content:
-                return
-            data = json.loads(content)
+            data = json.load(f)
 
         self.ship_position = data.get("ship_position")
+        if self.ship_position:
+            self.ship_position = tuple(self.ship_position) # Sécurité tuple
         self.current_cell = data.get("current_cell")
+        
+        # On remplit all_cells en reconvertissant "0,0" -> (0, 0)
         for key, cell_data in data.get("all_cells", {}).items():
-            x, y = key.split(",")
-            self.all_cells[(int(x), int(y))] = cell_data
+            x, y = map(int, key.split(","))
+            self.all_cells[(x, y)] = cell_data
 
     def display(self):
         """
@@ -197,3 +167,27 @@ class GameMap:
         if ship_pos:
             print(f"  📍 Position: ({ship_pos[0]}, {ship_pos[1]})")
         print()
+
+    def get_state(self):
+        """
+        Retourne l'état courant sous forme de dictionnaire.
+        """
+        return {
+            'ship_position': self.ship_position,
+            'current_cell': self.current_cell,
+            'visible_cells': self.visible_cells
+        }
+
+    def get_all_cells(self):
+        """
+        Retourne toutes les cases découvertes sous forme de dictionnaire {(x, y): cell_data}
+        """
+        return self.all_cells
+    
+    def print_state(self):
+        import json
+        state = self.get_state()
+        # On convertit les clés tuples (x, y) en strings "x,y" pour le JSON
+        state['visible_cells'] = {f"{k[0]},{k[1]}": v for k, v in state['visible_cells'].items()}
+        print(json.dumps(state, indent=2, ensure_ascii=False))
+

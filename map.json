@@ -1,0 +1,118 @@
+{
+  "ship_position": [
+    4,
+    -7
+  ],
+  "current_cell": {
+    "id": "347205f1-0440-450f-958b-72d035aebf5a",
+    "x": 4,
+    "y": -7,
+    "type": "SEA",
+    "zone": 1,
+    "ships": []
+  },
+  "all_cells": {
+    "4,-9": {
+      "id": "de38bd4b-4b09-40fb-a835-c0ab07ce59f9",
+      "x": 4,
+      "y": -9,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "3,-9": {
+      "id": "7f49d603-1161-4f14-882e-aee25b847ae5",
+      "x": 3,
+      "y": -9,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "4,-10": {
+      "id": "95fcce87-4fb9-496a-b7a9-00e940869595",
+      "x": 4,
+      "y": -10,
+      "type": "SEA",
+      "zone": 2,
+      "ships": []
+    },
+    "4,-8": {
+      "id": "56b63274-9bc3-4770-8041-7bc8bf93008c",
+      "x": 4,
+      "y": -8,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "5,-9": {
+      "id": "933b90d4-7528-4b34-9deb-e353147b3e88",
+      "x": 5,
+      "y": -9,
+      "type": "SAND",
+      "zone": 2,
+      "ships": [],
+      "island": {
+        "id": "02f5f2e8-3f00-4b7d-adc0-c0738debfb7d",
+        "name": "Raxomiboo",
+        "bonusQuotient": 2
+      }
+    },
+    "3,-8": {
+      "id": "86c6a77a-3137-4c77-b576-8395503c6a3c",
+      "x": 3,
+      "y": -8,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "4,-7": {
+      "id": "347205f1-0440-450f-958b-72d035aebf5a",
+      "x": 4,
+      "y": -7,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "5,-8": {
+      "id": "c2a5e9a6-f3bd-4a98-82ce-83426cb736e6",
+      "x": 5,
+      "y": -8,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "3,-7": {
+      "id": "9a63c5a6-4000-4b26-9cea-e90e45e1578b",
+      "x": 3,
+      "y": -7,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "4,-6": {
+      "id": "4233f887-bf99-4b7b-960c-91860e6f5cb3",
+      "x": 4,
+      "y": -6,
+      "type": "SEA",
+      "zone": 1,
+      "ships": [
+        {
+          "lastMoveAt": "2026-03-21T13:29:48.639333",
+          "level": {
+            "id": 1,
+            "name": "barque"
+          },
+          "playerName": "NightCoders"
+        }
+      ]
+    },
+    "5,-7": {
+      "id": "3f5247a7-00ba-4ec9-b9ac-cb16a5b986e3",
+      "x": 5,
+      "y": -7,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    }
+  }
+}

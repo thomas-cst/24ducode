@@ -6,38 +6,24 @@ class GameEngine:
         self.client = GameClient()
         self.game_map = GameMap()
 
-    def init_ship_vision(self):
-        """
-        Effectue un mouvement N puis S pour charger les cellules visibles dans la map.
-        """
-        print("Initialisation de la vision (Aller-Retour N/S)...")
-        try:
-            # 1. Aller au Nord
-            res_n = self.client.move("N")
-            self.game_map.update(res_n)
-            
-            # 2. Revenir au Sud (Position initiale)
-            res_s = self.client.move("S")
-            self.game_map.update(res_s)
-            
-            print("Vision initialisée.")
-        except Exception as e:
-            print(f"Erreur lors du mouvement d'initialisation : {e}")
+    def display_player_info(self, details):
+        """Affiche les statistiques générales du joueur."""
+        print("\n" + "="*30)
+        print(f"👤 JOUEUR : {details.get('name')}")
+        print(f"💰 ARGENT : {details.get('money')} OR")
+        print(f"📈 QUOTIENT : {details.get('quotient')}")
+        if details.get('home'):
+            print(f"🏝️  ÎLE DE DÉPART : {details['home'].get('name')}")
+        print("="*30)
 
-    def run(self):
-        # Affichage des infos joueur
-        details = self.client.get_player_details()
-        print(f"=== Joueur: {details['name']} | Argent: {details['money']} ===")
+    def display_resources(self, resources):
+        """Affiche l'état des stocks de ressources."""
+        print("\n📦 STOCKS DE RESSOURCES :")
+        if not resources:
+            print("  (Aucune ressource en stock)")
+        for res in resources:
+            # On gère le format liste (OAS) ou dictionnaire (PlayerDetails)
+            rtype = res.get('type')
+            qty = res.get('quantity')
+            print(f"  • {rtype:<12} : {qty:>5}")
 
-        # Initialisation du mouvement pour voir les cases
-        self.init_ship_vision()
-
-        # Affichage final demandé : position + cellules visibles
-        print("\n=== État actuel du bateau et cellules découvertes ===")
-        self.game_map.print_state()
-        print("\n=== État des stocks généraux ===")
-        res = self.client.get_resources()
-        for r in res:
-            print(f"  {r['type']}: {r['quantity']}")
-        
-        self.game_map.display()
