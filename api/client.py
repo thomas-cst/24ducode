@@ -15,11 +15,6 @@ class GameClient:
         r.raise_for_status()
         return r.json()
 
-    # def _post(self, endpoint, body=None):
-    #     r = requests.post(f"{self.base_url}{endpoint}", headers=self.headers, json=body)
-    #     r.raise_for_status()
-    #     return r.json()
-    
     def _post(self, endpoint, body=None):
         # On nettoie l'endpoint pour éviter le double slash //
         url = f"{self.base_url.rstrip('/')}/{endpoint.lstrip('/')}"
