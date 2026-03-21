@@ -4,6 +4,8 @@ import time
 from api.client import GameClient
 from game.map import GameMap
 from game.navigator import Navigator
+from market.seller import SmartSeller
+from broker.listener import BrokerListener
 
 class GameEngine:
     def __init__(self):
@@ -13,6 +15,8 @@ class GameEngine:
         self.home_name = ''
         self.game_map = GameMap()
         self.discovered_islands = set()  # noms des îles validées
+        self.seller = SmartSeller(self.client, team_name="CPT")
+        self.broker = BrokerListener()
 
     def run(self):
         # Affichage des infos joueur
@@ -82,16 +86,7 @@ class GameEngine:
 
             # --- ACTIONS DU MARCHE ---
             if direction == "MARKET_VIEW":
-                try:
-                    offers = self.client.get_offers()
-                    print("\n=== MARCHÉ CENTRAL ===")
-                    if not offers:
-                        print("Le marché est vide pour le moment.")
-                    for o in offers:
-                        # On affiche l'ID, le vendeur, la quantité, le type et le prix
-                        print(f"[{o['id']}] {o.get('owner', {}).get('name', 'Inconnu')} vend {o['quantityIn']} {o['resourceType']} à {o['pricePerResource']} OR/unité")
-                except Exception as e:
-                    print(f"❌ Erreur accès marché : {e}")
+                self.seller.show_market()
                 continue
                 
             if direction == "MARKET_SELL":
@@ -104,10 +99,55 @@ class GameEngine:
                 except Exception as e:
                     print(f"❌ Erreur lors de la mise en vente : {e}")
                 continue
+
+            if direction == "SMART_SELL":
+                print("\n🤖 VENTE INTELLIGENTE")
+                try:
+                    resource = input("Ressource (FERONIUM/BOISIUM/CHARBONIUM) [FERONIUM] : ").strip().upper() or "FERONIUM"
+                    qty = int(input("Quantité totale à vendre : "))
+                    lots = input("Nombre de lots [4] : ").strip()
+                    lots = int(lots) if lots else 4
+                    duration = input("Durée en secondes [300] : ").strip()
+                    duration = int(duration) if duration else 300
+                    # Aperçu du marché avant de lancer
+                    self.seller.show_market(resource)
+                    cheapest = self.seller.get_cheapest_price(resource)
+                    if cheapest:
+                        print(f"📊 Prix le plus bas actuellement : {cheapest} OR/u → on vendra à {max(1, cheapest-1)}")
+                    confirm = input("Lancer la vente ? (o/n) : ").strip().lower()
+                    if confirm in ("o", "oui", "y", "yes"):
+                        self.seller.sell(resource, qty, lots, duration)
+                    else:
+                        print("Vente annulée.")
+                except (ValueError, KeyboardInterrupt):
+                    print("Entrée invalide.")
+                continue
+
+            if direction == "CANCEL_SELL":
+                self.seller.cancel()
+                continue
+
+            if direction == "BROKER_TOGGLE":
+                if self.broker._running:
+                    self.broker.stop()
+                else:
+                    self.broker.start()
+                continue
                 
             if direction == "MARKET_BUY":
                 print("\n🛍️ ACHETER UNE RESSOURCE")
-                offer_id = input("Copiez-collez l'ID de l'offre [entre les crochets] : ").strip()
+                self.seller.show_market()
+                offer_id = input("ID de l'offre (8 premiers caractères suffisent) : ").strip()
+                # Résoudre l'ID partiel
+                if len(offer_id) < 36:
+                    try:
+                        offers = self.client.get_offers()
+                        for o in offers:
+                            if o["id"].startswith(offer_id):
+                                offer_id = o["id"]
+                                break
+                    except Exception:
+                        pass
                 try:
                     qty = int(input("Quantité à acheter : "))
                     self.client.buy_offer(offer_id, qty)

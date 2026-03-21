@@ -90,3 +90,34 @@ class GameClient:
             "quantity": quantity
         }
         return self._post("/marketplace/purchases", body)
+
+    def delete_offer(self, offer_id):
+        """Supprimer une offre."""
+        url = f"{self.base_url.rstrip('/')}/marketplace/offers/{offer_id}"
+        r = requests.delete(url, headers=self.headers)
+        if not r.ok:
+            try:
+                error_body = r.json()
+            except Exception:
+                error_body = r.text
+            print(f"[API ERROR {r.status_code}] delete offer → {error_body}")
+            r.raise_for_status()
+        return r
+
+    def update_offer(self, offer_id, resource_type, quantity, price):
+        """Mettre à jour une offre existante (quantité et/ou prix)."""
+        body = {
+            "resourceType": resource_type,
+            "quantityIn": quantity,
+            "pricePerResource": price
+        }
+        url = f"{self.base_url.rstrip('/')}/marketplace/offers/{offer_id}"
+        r = requests.patch(url, headers=self.headers, json=body)
+        if not r.ok:
+            try:
+                error_body = r.json()
+            except Exception:
+                error_body = r.text
+            print(f"[API ERROR {r.status_code}] update offer → {error_body}")
+            r.raise_for_status()
+        return r.json()
