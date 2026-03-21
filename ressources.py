@@ -11,9 +11,9 @@ TEAM_NAME = "CPT"
 client = GameClient()
 
 RESOURCE_LABELS = {
-    "FERONIUM": {"name": "Feronium", "icon": "⛏️"},
-    "BOISIUM": {"name": "Boisium", "icon": "🪵"},
-    "CHARBONIUM": {"name": "Charbonium", "icon": "🔥"},
+    "FERONIUM": {"name": "Feronium"},
+    "BOISIUM": {"name": "Boisium"},
+    "CHARBONIUM": {"name": "Charbonium"},
 }
 
 HTML_PAGE = r"""<!DOCTYPE html>
@@ -221,6 +221,95 @@ HTML_PAGE = r"""<!DOCTYPE html>
     margin-top: 8px;
   }
 
+  /* Ship upgrade */
+  .upgrade-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+  }
+  .upgrade-card .ship-name {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+  .upgrade-costs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .cost-item {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+  }
+  .cost-item .cost-label {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .cost-item .cost-values {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .cost-item .cost-need {
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+  .cost-item .cost-have {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+  .cost-ok { color: var(--green); }
+  .cost-missing { color: var(--red); }
+
+  /* Movement controls */
+  .move-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .move-input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    font-size: 1rem;
+    outline: none;
+  }
+  .move-input:focus { border-color: var(--accent); }
+  .move-input::placeholder { color: var(--muted); }
+  .move-send {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: opacity 0.12s;
+  }
+  .move-send:hover { opacity: 0.85; }
+  .move-send:disabled { opacity: 0.4; cursor: default; }
+  .move-feedback {
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .move-feedback.ok { background: rgba(102,187,106,0.1); color: var(--green); }
+  .move-feedback.err { background: rgba(239,83,80,0.1); color: var(--red); }
+  .move-feedback.idle { background: rgba(255,255,255,0.03); color: var(--muted); }
+
   @media (max-width: 600px) {
     body { padding: 12px; }
     .res-card .qty { font-size: 1.8rem; }
@@ -243,12 +332,26 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <div class="map-legend" id="map-legend"></div>
     <div class="map-stats" id="map-stats"></div>
   </div>
+  <div style="margin-top:16px">
+    <div class="move-row">
+      <input class="move-input" id="move-input" type="text" placeholder="Tape une direction : z, q, s, d, a, e, w, c" autocomplete="off" />
+      <button class="move-send" id="move-send">Envoyer</button>
+    </div>
+    <div class="move-feedback idle" id="move-feedback">En attente de déplacement...</div>
+  </div>
 </div>
 
 <div class="section">
   <h2>Stock de ressources</h2>
   <div class="resources-grid" id="resources-grid">
     <div class="res-card"><div class="qty">Chargement...</div></div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>Amélioration du bateau</h2>
+  <div class="upgrade-card" id="ship-upgrade">
+    <div style="color:var(--muted)">Chargement...</div>
   </div>
 </div>
 
@@ -367,6 +470,38 @@ async function refresh() {
         </tr>`;
       }).join("");
     }
+
+    // Ship upgrade
+    try {
+      const ship = await fetchJSON("/api/ship");
+      const el = document.getElementById("ship-upgrade");
+      if (ship.error) {
+        el.innerHTML = `<div style="color:var(--muted)">${ship.error}</div>`;
+      } else {
+        const levelInfo = ship.level || ship;
+        const name = levelInfo.name || "Niveau supérieur";
+        const id = levelInfo.id ?? "?";
+        const cost = ship.costResources || {};
+        let costsHTML = "";
+        for (const rt of RESOURCE_ORDER) {
+          const need = cost[rt] || 0;
+          if (need === 0) continue;
+          const have = resources[rt] ?? 0;
+          const ok = have >= need;
+          costsHTML += `
+            <div class="cost-item">
+              <div class="cost-label">${ICONS[rt]} ${LABELS[rt]}</div>
+              <div class="cost-values">
+                <span class="cost-need ${ok ? 'cost-ok' : 'cost-missing'}">${need.toLocaleString("fr-FR")}</span>
+              </div>
+            </div>`;
+        }
+        el.innerHTML = `
+          <div class="ship-name">Niveau ${id}</div>
+          <div class="upgrade-costs">${costsHTML || '<div style="color:var(--muted)">Aucun coût en ressources</div>'}</div>
+        `;
+      }
+    } catch (e) { /* ignore ship errors */ }
 
   } catch (e) {
     showError("Erreur de connexion : " + e.message);
@@ -502,6 +637,60 @@ async function refreshMap() {
   }
 }
 
+// ===== MOVEMENT =====
+const KEY_TO_DIR = {z:"N", s:"S", d:"E", q:"W", a:"NW", e:"NE", w:"SW", c:"SE"};
+const DIR_LABELS = {N:"Nord",S:"Sud",E:"Est",W:"Ouest",NW:"Nord-Ouest",NE:"Nord-Est",SW:"Sud-Ouest",SE:"Sud-Est"};
+let moving = false;
+
+async function doMove(dir) {
+  if (moving) return;
+  moving = true;
+  const fb = document.getElementById("move-feedback");
+  const inp = document.getElementById("move-input");
+  const btn = document.getElementById("move-send");
+  fb.className = "move-feedback idle";
+  fb.textContent = `D\u00e9placement ${DIR_LABELS[dir] || dir}...`;
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/move", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({direction: dir})
+    });
+    const data = await r.json();
+    if (data.error) {
+      fb.className = "move-feedback err";
+      fb.textContent = data.error;
+    } else {
+      const pos = data.position || {};
+      fb.className = "move-feedback ok";
+      fb.textContent = `D\u00e9plac\u00e9 ${DIR_LABELS[dir]} \u2192 (${pos.x}, ${pos.y}) | \u26a1 ${data.energy ?? "?"}/${data.maxEnergy ?? "?"}`;
+      refreshMap();
+      refresh();
+    }
+  } catch (e) {
+    fb.className = "move-feedback err";
+    fb.textContent = "Erreur : " + e.message;
+  }
+  btn.disabled = false;
+  inp.value = "";
+  inp.focus();
+  moving = false;
+}
+
+function submitMove() {
+  const inp = document.getElementById("move-input");
+  const val = inp.value.trim().toLowerCase();
+  if (!val) return;
+  const dir = KEY_TO_DIR[val] || val.toUpperCase();
+  doMove(dir);
+}
+
+document.getElementById("move-send").addEventListener("click", submitMove);
+document.getElementById("move-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); submitMove(); }
+});
+
 refresh();
 refreshMap();
 setInterval(refresh, 5000);
@@ -561,6 +750,13 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                 traceback.print_exc()
                 self._json_response({"error": str(e)}, 500)
 
+        elif self.path == "/api/ship":
+            try:
+                data = client.get_ship_next_level()
+                self._json_response(data)
+            except Exception as e:
+                self._json_response({"error": str(e)}, 200)
+
         elif self.path == "/api/map":
             try:
                 r = requests.get(MAP_SYNC_URL, timeout=3)
@@ -571,6 +767,55 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
             except Exception as e:
                 self._json_response({"error": str(e)}, 502)
 
+        else:
+            self.send_response(404)
+            self.end_headers()
+
+    def do_POST(self):
+        if self.path == "/api/move":
+            try:
+                length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(length)) if length else {}
+                direction = body.get("direction", "")
+                valid = {"N","S","E","W","NW","NE","SW","SE"}
+                if direction not in valid:
+                    self._json_response({"error": f"Direction invalide: {direction}"}, 400)
+                    return
+                res = client.move(direction)
+                # Sync map: merge cells into map server
+                try:
+                    map_raw = requests.get(MAP_SYNC_URL, timeout=2)
+                    if map_raw.status_code == 200:
+                        map_data = map_raw.json()
+                    else:
+                        map_data = {"all_cells": {}}
+                except Exception:
+                    map_data = {"all_cells": {}}
+                cells = map_data.get("all_cells", {})
+                pos = res.get("position")
+                if pos:
+                    key = f"{pos['x']},{pos['y']}"
+                    existing = cells.get(key, {})
+                    merged = {**existing, **pos}
+                    merged.pop("ships", None)
+                    cells[key] = merged
+                    map_data["ship_position"] = [pos["x"], pos["y"]]
+                    map_data["current_cell"] = pos
+                for cell in res.get("discoveredCells", []):
+                    key = f"{cell['x']},{cell['y']}"
+                    existing = cells.get(key, {})
+                    merged = {**existing, **cell}
+                    merged.pop("ships", None)
+                    cells[key] = merged
+                map_data["all_cells"] = cells
+                try:
+                    requests.post(MAP_SYNC_URL, json=map_data, timeout=2)
+                except Exception:
+                    pass
+                self._json_response(res)
+            except Exception as e:
+                traceback.print_exc()
+                self._json_response({"error": str(e)}, 500)
         else:
             self.send_response(404)
             self.end_headers()
