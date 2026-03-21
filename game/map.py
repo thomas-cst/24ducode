@@ -14,6 +14,15 @@ class GameMap:
         self.all_cells = {}  # {(x, y): cell_data} — toutes les cases découvertes
         self.load()
 
+    def _merge_cell(self, key, new_data):
+        """Fusionne les données d'une cellule sans perdre les champs existants (ex: island).
+        Supprime toujours les ships (ennemis) pour ne garder que le terrain."""
+        existing = self.all_cells.get(key, {})
+        merged = {**existing, **new_data}
+        merged.pop('ships', None)
+        self.all_cells[key] = merged
+        return merged
+
     def update(self, move_response):
         """
         Met à jour l'état de la map à partir de la réponse de /ship/move.
@@ -23,12 +32,14 @@ class GameMap:
         if pos:
             self.ship_position = (pos['x'], pos['y'])
             self.current_cell = pos
-            self.visible_cells[(pos['x'], pos['y'])] = pos
-            self.all_cells[(pos['x'], pos['y'])] = pos
+            key = (pos['x'], pos['y'])
+            merged = self._merge_cell(key, pos)
+            self.visible_cells[key] = merged
         for cell in move_response.get('discoveredCells', []):
             key = (cell['x'], cell['y'])
-            self.visible_cells[key] = cell
-            self.all_cells[key] = cell
+            merged = self._merge_cell(key, cell)
+            self.visible_cells[key] = merged
+        self.save()
 
     def get_state(self):
         """
@@ -58,8 +69,13 @@ class GameMap:
         """
         existing = {}
         if os.path.exists(MAP_FILE):
-            with open(MAP_FILE, "r") as f:
-                existing = json.load(f)
+            try:
+                with open(MAP_FILE, "r") as f:
+                    content = f.read().strip()
+                    if content:
+                        existing = json.loads(content)
+            except (json.JSONDecodeError, IOError):
+                existing = {}
 
         # Fusionner all_cells (clé = "x,y" en string pour JSON)
         saved_cells = existing.get("all_cells", {})
@@ -94,23 +110,25 @@ class GameMap:
             x, y = key.split(",")
             self.all_cells[(int(x), int(y))] = cell_data
 
-    def display(self):
+    def display(self, known_islands=None):
         """
         Affiche la map complète dans le terminal avec des symboles.
+        known_islands: set de noms d'îles validées (KNOWN) qui rechargent l'énergie.
         """
+        if known_islands is None:
+            known_islands = set()
+
         if not self.all_cells:
             print("🗺️  Aucune case découverte.")
             return
 
         # Couleurs ANSI
         RESET = "\033[0m"
-        BG_BLUE = "\033[44m"       # SEA
-        BG_YELLOW = "\033[43m"     # SAND (île)
+        BG_YELLOW = "\033[43m"     # SAND (île vue/non validée)
+        BG_GREEN = "\033[42m"      # SAND (île KNOWN/validée)
         FG_BLACK = "\033[30m"
-        FG_RED = "\033[91m"
         FG_GREEN = "\033[92m"
         FG_CYAN = "\033[96m"
-        FG_MAGENTA = "\033[95m"
         FG_YELLOW = "\033[93m"
         BOLD = "\033[1m"
         DIM = "\033[2m"
@@ -124,14 +142,10 @@ class GameMap:
             "\033[41m",   # zone 5 - rouge
         ]
 
-        # Symboles par type de terrain
-        SYMBOLS = {
-            "SEA":  f"{FG_CYAN} ~ {RESET}",
-            "SAND": f"{BG_YELLOW}{FG_BLACK} ▓ {RESET}",
-        }
-        SHIP_SYMBOL   = f"{BOLD}{FG_GREEN} ⛵{RESET}"
-        ENEMY_SYMBOL  = f"{BOLD}{FG_RED} ☠ {RESET}"
-        UNKNOWN       = f"{DIM} · {RESET}"
+        SAND_KNOWN   = f"{BG_GREEN}{FG_BLACK} ▲ {RESET}"   # île validée (recharge)
+        SAND_SEEN    = f"{BG_YELLOW}{FG_BLACK} △ {RESET}"  # île vue mais pas validée
+        SHIP_SYMBOL  = f"{BOLD}{FG_GREEN} ⛵{RESET}"
+        UNKNOWN      = f"{DIM} · {RESET}"
 
         def get_sea_symbol(zone):
             """Colore la mer selon la zone."""
@@ -153,7 +167,7 @@ class GameMap:
 
         # Légende
         print(f"\n{BOLD}🗺️  CARTE DU MONDE{RESET}")
-        legend = f"  {SYMBOLS['SEA']} Mer  {SYMBOLS['SAND']} Île/Sable  {SHIP_SYMBOL} Toi  {ENEMY_SYMBOL} Ennemi  {UNKNOWN} Inconnu"
+        legend = f"  {FG_CYAN} ~ {RESET} Mer  {SAND_KNOWN} Île KNOWN (⚡recharge)  {SAND_SEEN} Île vue  {SHIP_SYMBOL} Toi  {UNKNOWN} Inconnu"
         print(legend)
         zone_legend = "  Zones: "
         for z in sorted(zones):
@@ -181,15 +195,16 @@ class GameMap:
                 elif ship_pos and (x, y) == ship_pos:
                     row += SHIP_SYMBOL
                 else:
-                    ships = cell.get("ships", [])
-                    if ships:
-                        row += ENEMY_SYMBOL
-                    else:
-                        cell_type = cell.get("type", "SEA")
-                        if cell_type == "SAND":
-                            row += SYMBOLS["SAND"]
+                    cell_type = cell.get("type", "SEA")
+                    if cell_type == "SAND":
+                        island = cell.get("island", {})
+                        island_name = island.get("name", "") if island else ""
+                        if island_name in known_islands:
+                            row += SAND_KNOWN
                         else:
-                            row += get_sea_symbol(cell.get("zone"))
+                            row += SAND_SEEN
+                    else:
+                        row += get_sea_symbol(cell.get("zone"))
             row += f" │{RESET}"
             print(row)
 

@@ -8,10 +8,10 @@ class GameClient:
             "codinggame-id": API_KEY
         }
 
-    def _get(self, endpoint):
+    def _get(self, endpoint, params=None):
         if not endpoint.startswith("/"):
             endpoint = "/" + endpoint
-        r = requests.get(f"{self.base_url}{endpoint}", headers=self.headers)
+        r = requests.get(f"{self.base_url}{endpoint}", headers=self.headers, params=params)
         r.raise_for_status()
         return r.json()
 
@@ -24,7 +24,13 @@ class GameClient:
         # On nettoie l'endpoint pour éviter le double slash //
         url = f"{self.base_url.rstrip('/')}/{endpoint.lstrip('/')}"
         r = requests.post(url, headers=self.headers, json=body)
-        r.raise_for_status()
+        if not r.ok:
+            try:
+                error_body = r.json()
+            except Exception:
+                error_body = r.text
+            print(f"[API ERROR {r.status_code}] {endpoint} → {error_body}")
+            r.raise_for_status()
         return r.json()
 
     def get_player_details(self): 
@@ -36,5 +42,26 @@ class GameClient:
     def build_ship(self):
         return self._post("/ship/build")
 
+    def _put(self, endpoint, body=None):
+        url = f"{self.base_url.rstrip('/')}/{endpoint.lstrip('/')}"
+        r = requests.put(url, headers=self.headers, json=body)
+        if not r.ok:
+            try:
+                error_body = r.json()
+            except Exception:
+                error_body = r.text
+            print(f"[API ERROR {r.status_code}] {endpoint} → {error_body}")
+            r.raise_for_status()
+        return r
+
     def move(self, direction):
         return self._post("/ship/move", {"direction": direction})
+
+    def get_taxes(self, status=None):
+        params = {}
+        if status:
+            params["status"] = status
+        return self._get("/taxes", params=params)
+
+    def pay_tax(self, tax_id):
+        return self._put(f"/taxes/{tax_id}")

@@ -7,50 +7,50 @@ class GameEngine:
         self.client = GameClient()
         self.navigator = Navigator(self.client)
         self.home_pos = None
+        self.home_name = ''
         self.game_map = GameMap()
-
-    def init_ship_vision(self):
-        """
-        Effectue un mouvement N puis S pour charger les cellules visibles dans la map.
-        """
-        print("Initialisation de la vision (Aller-Retour N/S)...")
-        try:
-            # 1. Aller au Nord
-            res_n = self.client.move("N")
-            self.game_map.update(res_n)
-            
-            # 2. Revenir au Sud (Position initiale)
-            res_s = self.client.move("S")
-            self.game_map.update(res_s)
-            
-            print("Vision initialisée.")
-        except Exception as e:
-            print(f"Erreur lors du mouvement d'initialisation : {e}")
+        self.discovered_islands = set()  # noms des îles validées
 
     def run(self):
         # Affichage des infos joueur
         details = self.client.get_player_details()
 
-        # On extrait la position de l'île de départ (Home) [cite: 63]
-        # Dans l'OAS, home contient 'name' et potentiellement les coordonnées
-        # Si x et y ne sont pas dans 'home', on utilise (0, 0) par défaut pour le début
-        hx = details.get('home', {}).get('x', 0)
-        hy = details.get('home', {}).get('y', 0)
-        self.home_pos = (hx, hy)
+        # On extrait le nom de l'île de départ
+        self.home_name = details.get('home', {}).get('name', '')
+        self.home_pos = None  # sera déterminé dynamiquement
+
+        # Charger les îles découvertes depuis l'API
+        self.discovered_islands = set()
+        if self.home_name:
+            self.discovered_islands.add(self.home_name)
+        for di in details.get('discoveredIslands', []):
+            island = di.get('island', {})
+            state = di.get('islandState', '')
+            name = island.get('name', '')
+            if name and state == 'KNOWN':
+                self.discovered_islands.add(name)
 
         print("=== Infos Joueur ===")
         print(f"Nom: {details['name']}")
         print(f"Argent: {details['money']}")
         print(f"Quotient: {details['quotient']}")
         print(f"Île: {details['home']['name']}")
-        print(f"=== Joueur: {details['name']} | Argent: {details['money']} ===")
+        print(f"Îles connues (KNOWN): {', '.join(self.discovered_islands)}")
+        print(f"=== Joueur: {details['name']} | Argent: {details['money']} ===\n")
 
-        # Initialisation du mouvement pour voir les cases
-        self.init_ship_vision()
+        # Payer automatiquement les amendes en attente
+        self.pay_all_taxes()
 
-        # Affichage final demandé : position + cellules visibles
-        print("\n=== État actuel du bateau et cellules découvertes ===")
-        self.game_map.print_state()
+        # Détecter la position de la base à partir des données sauvegardées
+        self._detect_home_pos()
+
+        # L'île de départ est toujours "découverte"
+        if self.home_name:
+            self.discovered_islands.add(self.home_name)
+
+        # Si on a des cells sauvegardées, les afficher
+        self.game_map.display(self.discovered_islands)
+
         print("\n=== État des stocks généraux ===")
         res = self.client.get_resources()
         for r in res:
@@ -60,35 +60,101 @@ class GameEngine:
             # Demande de direction via Navigator
             direction = self.navigator.get_manual_move()
             
+            if direction == "PAY":
+                self.pay_all_taxes()
+                continue
+
             if not direction: 
                 break
 
             try:
                 # Envoi du mouvement 
                 res = self.client.move(direction)
+                self.game_map.update(res)
                 cur_pos = res["position"]
                 energy = res["energy"]
 
-                # CALCUL DE LA SÉCURITÉ
-                # Distance de Manhattan : |x1 - x2| + |y1 - y2|
-                dist_back = abs(cur_pos['x'] - self.home_pos[0]) + abs(cur_pos['y'] - self.home_pos[1])
-                
-                print(f"\nPosition actuelle : ({cur_pos['x']}, {cur_pos['y']})")
-                print(f"Énergie restante : {energy}")
-                print(f" Distance pour rentrer à la base : {dist_back}")
+                # Mettre à jour la position de la base si pas encore connue
+                self._detect_home_pos()
 
-                if energy <= dist_back:
-                    print("ALERTE : ÉNERGIE CRITIQUE ! Rentrez immédiatement !")
-                elif energy <= (dist_back + 10):
-                    print("ATTENTION : Ne vous éloignez plus, le retour va consommer beaucoup.")
+                # Afficher la carte après chaque déplacement
+                self.game_map.display(self.discovered_islands)
+
+                # CALCUL DE LA SÉCURITÉ (distance de Chebyshev = nb de mouvements avec diagonales)
+                if self.home_pos:
+                    dx = abs(cur_pos['x'] - self.home_pos[0])
+                    dy = abs(cur_pos['y'] - self.home_pos[1])
+                    dist_home = max(dx, dy)
+                else:
+                    dist_home = None
+
+                # Distance à l'île découverte la plus proche (pour recharger)
+                dist_recharge = self._dist_nearest_island(cur_pos['x'], cur_pos['y'])
+
+                info = f"Énergie : {energy}"
+                if dist_home is not None:
+                    info += f" | Base : {dist_home} mvts"
+                if dist_recharge is not None:
+                    info += f" | Île recharge : {dist_recharge} mvts"
+                print(info)
+
+                safe_dist = dist_recharge if dist_recharge is not None else dist_home
+                if safe_dist is not None:
+                    if energy <= safe_dist:
+                        print("⚠️  ALERTE : ÉNERGIE CRITIQUE ! Rentrez immédiatement !")
+                    elif energy <= (safe_dist + 3):
+                        print("⚠️  ATTENTION : Énergie faible, pensez à recharger.")
 
                 # DÉTECTION D'ÎLES 
                 discovered = res.get("discoveredCells", [])
                 for cell in discovered:
                     if cell["type"] == "SAND":
-                        print(f"ÎLE DÉTECTÉE en ({cell['x']}, {cell['y']}) !") 
+                        print(f"🏝️  ÎLE DÉTECTÉE en ({cell['x']}, {cell['y']}) !") 
 
             except Exception as e:
                 print(f"Erreur de mouvement : {e}")
-        
-        self.game_map.display()
+
+    def _detect_home_pos(self):
+        """Détecte la position de la base à partir des cases SAND dont l'île correspond à home."""
+        if self.home_pos:
+            return
+        for (x, y), cell in self.game_map.all_cells.items():
+            island = cell.get('island', {})
+            if island and island.get('name') == self.home_name:
+                self.home_pos = (x, y)
+                print(f"🏠 Base détectée : {self.home_name} en ({x}, {y})")
+                return
+
+    def _get_island_positions(self):
+        """Retourne les positions de toutes les îles découvertes (validées)."""
+        positions = []
+        for (x, y), cell in self.game_map.all_cells.items():
+            island = cell.get('island', {})
+            if island and island.get('name') in self.discovered_islands:
+                positions.append((x, y))
+        return positions
+
+    def _dist_nearest_island(self, cx, cy):
+        """Distance de Chebyshev vers l'île découverte la plus proche."""
+        positions = self._get_island_positions()
+        if not positions:
+            return None
+        return min(max(abs(cx - ix), abs(cy - iy)) for ix, iy in positions)
+
+    def pay_all_taxes(self):
+        """Récupère et paye toutes les taxes dues."""
+        taxes = self.client.get_taxes(status="DUE")
+        if not taxes:
+            print("Aucune taxe à payer.")
+            return
+        paid = False
+        for tax in taxes:
+            print(f"Paiement de la taxe {tax['id']} (montant: {tax.get('amount', '?')})...")
+            try:
+                self.client.pay_tax(tax['id'])
+                print(f"  ✓ Taxe {tax['id']} payée !")
+                paid = True
+            except Exception as e:
+                print(f"  ✗ Erreur : {e}")
+        if paid:
+            print("Bateau remorqué vers la base.")

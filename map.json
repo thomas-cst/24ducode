@@ -1,0 +1,423 @@
+{
+  "ship_position": [
+    3,
+    -5
+  ],
+  "current_cell": {
+    "id": "adfd57f2-89c5-4628-8912-fb2aab55b2e0",
+    "x": 3,
+    "y": -5,
+    "type": "SAND",
+    "zone": 1,
+    "ships": [
+      {
+        "lastMoveAt": "2026-03-21T13:17:36.868251",
+        "level": {
+          "id": 1,
+          "name": "barque"
+        },
+        "playerName": "VINCIEnergiesSI"
+      }
+    ],
+    "island": {
+      "id": "7be4e376-0d6d-4573-b99d-ef1f7d5eb1e4",
+      "name": "Enies Lobby",
+      "bonusQuotient": 0
+    }
+  },
+  "all_cells": {
+    "3,-6": {
+      "id": "0eb64c79-6ba7-4565-af0e-4b69cc439f45",
+      "x": 3,
+      "y": -6,
+      "type": "SEA",
+      "zone": 1
+    },
+    "2,-6": {
+      "id": "29169157-7341-4f50-a7f7-be1fd7cea438",
+      "x": 2,
+      "y": -6,
+      "type": "SEA",
+      "zone": 1
+    },
+    "3,-7": {
+      "id": "9a63c5a6-4000-4b26-9cea-e90e45e1578b",
+      "x": 3,
+      "y": -7,
+      "type": "SEA",
+      "zone": 1
+    },
+    "3,-5": {
+      "id": "adfd57f2-89c5-4628-8912-fb2aab55b2e0",
+      "x": 3,
+      "y": -5,
+      "type": "SAND",
+      "zone": 1,
+      "island": {
+        "id": "7be4e376-0d6d-4573-b99d-ef1f7d5eb1e4",
+        "name": "Enies Lobby",
+        "bonusQuotient": 0
+      }
+    },
+    "4,-6": {
+      "id": "4233f887-bf99-4b7b-960c-91860e6f5cb3",
+      "x": 4,
+      "y": -6,
+      "type": "SEA",
+      "zone": 1
+    },
+    "2,-5": {
+      "id": "673e06bc-1973-4b44-aa5a-cf8112f64832",
+      "x": 2,
+      "y": -5,
+      "type": "SEA",
+      "zone": 1
+    },
+    "3,-4": {
+      "id": "018f035d-cd25-47f9-af01-745d1b11a23d",
+      "x": 3,
+      "y": -4,
+      "type": "SEA",
+      "zone": 1
+    },
+    "4,-5": {
+      "id": "7897e335-264e-4e4e-bbea-b6bae51de1b7",
+      "x": 4,
+      "y": -5,
+      "type": "SEA",
+      "zone": 1
+    },
+    "4,-4": {
+      "id": "0555ad49-26eb-4f72-8e69-a2ae4c2ff045",
+      "x": 4,
+      "y": -4,
+      "type": "SEA",
+      "zone": 1
+    },
+    "5,-5": {
+      "id": "f627c0e4-878d-4dc6-aa39-25be19f967e4",
+      "x": 5,
+      "y": -5,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "1,-5": {
+      "id": "aad60cc9-64b9-492b-84c2-880f998f1cad",
+      "x": 1,
+      "y": -5,
+      "type": "SEA",
+      "zone": 1,
+      "ships": [
+        {
+          "lastMoveAt": "2026-03-21T14:07:24.007196",
+          "level": {
+            "id": 1,
+            "name": "barque"
+          },
+          "playerName": "Devosaur"
+        }
+      ]
+    },
+    "2,-4": {
+      "id": "452b24c5-4c98-486d-97c0-68f36b5eacc7",
+      "x": 2,
+      "y": -4,
+      "type": "SEA",
+      "zone": 1
+    },
+    "0,-5": {
+      "id": "afce6f35-fea9-4f47-b1cd-5d053029ca19",
+      "x": 0,
+      "y": -5,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "1,-6": {
+      "id": "c4fc6e60-ebf9-43c5-872b-cb74d3c37d64",
+      "x": 1,
+      "y": -6,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "1,-4": {
+      "id": "c6064ff8-494a-4b58-9524-d204153b9a0e",
+      "x": 1,
+      "y": -4,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "-1,-5": {
+      "id": "a4022767-df27-4510-bb75-98aa0918c3e1",
+      "x": -1,
+      "y": -5,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "0,-6": {
+      "id": "0a8a4c99-49a3-4f57-a9d1-1a27c854160b",
+      "x": 0,
+      "y": -6,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "0,-4": {
+      "id": "0a7da768-b00f-428a-a61b-15e92d25e8f1",
+      "x": 0,
+      "y": -4,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "-2,-5": {
+      "id": "b54feba0-a877-4c11-afb2-37aa2e1e20fd",
+      "x": -2,
+      "y": -5,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "-1,-6": {
+      "id": "74c15edf-cf7e-484d-82d8-098657ce311b",
+      "x": -1,
+      "y": -6,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "-1,-4": {
+      "id": "9f7353a8-9bcf-414f-a325-bd6b1d459548",
+      "x": -1,
+      "y": -4,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "-2,-6": {
+      "id": "45f1dd89-8a6d-4b05-9c8d-18d4637f353c",
+      "x": -2,
+      "y": -6,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "-1,-7": {
+      "id": "d06602b6-2690-4dc0-a221-46e9c984f75e",
+      "x": -1,
+      "y": -7,
+      "type": "SAND",
+      "zone": 1,
+      "ships": [],
+      "island": {
+        "id": "bbdc8a6b-a417-405f-9772-18cee9459f76",
+        "name": "Dressrosa",
+        "bonusQuotient": 0
+      }
+    },
+    "0,-7": {
+      "id": "7f36ce75-ff57-4319-ab93-63b8d4b33120",
+      "x": 0,
+      "y": -7,
+      "type": "SEA",
+      "zone": 1,
+      "ships": [
+        {
+          "lastMoveAt": "2026-03-21T12:48:13.164735",
+          "level": {
+            "id": 1,
+            "name": "barque"
+          },
+          "playerName": "LesEkodeurs"
+        }
+      ]
+    },
+    "1,-7": {
+      "id": "9233c1e2-e93c-4269-8f31-29b2aa1c7b02",
+      "x": 1,
+      "y": -7,
+      "type": "SAND",
+      "zone": 1,
+      "ships": [],
+      "island": {
+        "id": "1047048b-f7b8-491c-ae56-bd9e9a403919",
+        "name": "Saboady",
+        "bonusQuotient": 0
+      }
+    },
+    "2,-7": {
+      "id": "a150d3dd-ce4b-4148-9d58-dcf71a24800b",
+      "x": 2,
+      "y": -7,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "3,-8": {
+      "id": "86c6a77a-3137-4c77-b576-8395503c6a3c",
+      "x": 3,
+      "y": -8,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "4,-7": {
+      "id": "347205f1-0440-450f-958b-72d035aebf5a",
+      "x": 4,
+      "y": -7,
+      "type": "SEA",
+      "zone": 1,
+      "ships": []
+    },
+    "3,-3": {
+      "id": "28fbd4dd-6fb3-4e17-ab10-a52c00fcf427",
+      "x": 3,
+      "y": -3,
+      "type": "SEA",
+      "zone": 1
+    },
+    "2,-3": {
+      "id": "353d1b19-1236-4fde-b3ec-1014ef1ac003",
+      "x": 2,
+      "y": -3,
+      "type": "SEA",
+      "zone": 1
+    },
+    "3,-2": {
+      "id": "69671e6a-c132-4976-9ab9-c88ff474599b",
+      "x": 3,
+      "y": -2,
+      "type": "SEA",
+      "zone": 1
+    },
+    "4,-3": {
+      "id": "d50890ed-d088-4da4-a049-3a921f9e5065",
+      "x": 4,
+      "y": -3,
+      "type": "SEA",
+      "zone": 1
+    },
+    "2,-2": {
+      "id": "39487173-b794-44fd-b054-22ac12fa2975",
+      "x": 2,
+      "y": -2,
+      "type": "SEA",
+      "zone": 1
+    },
+    "3,-1": {
+      "id": "8201f7e4-0f4c-4a6d-bf83-c83249b2c248",
+      "x": 3,
+      "y": -1,
+      "type": "SEA",
+      "zone": 1
+    },
+    "4,-2": {
+      "id": "0c0dc141-1e4f-48b2-be0b-f27ccee3f2f0",
+      "x": 4,
+      "y": -2,
+      "type": "SEA",
+      "zone": 1
+    },
+    "2,-1": {
+      "id": "4479b472-a02e-4dc6-bb27-1938e06035a4",
+      "x": 2,
+      "y": -1,
+      "type": "SEA",
+      "zone": 1
+    },
+    "3,0": {
+      "id": "24160c87-2490-40f7-996b-cfa7eaa7848f",
+      "x": 3,
+      "y": 0,
+      "type": "SEA",
+      "zone": 1
+    },
+    "4,-1": {
+      "id": "048519b1-3469-4630-9214-7dd98b7301e1",
+      "x": 4,
+      "y": -1,
+      "type": "SEA",
+      "zone": 1
+    },
+    "2,0": {
+      "id": "a51dfb0d-f821-4878-ab2b-5020dd2508af",
+      "x": 2,
+      "y": 0,
+      "type": "SEA",
+      "zone": 1
+    },
+    "3,1": {
+      "id": "aba679f3-1411-490b-8e39-755f5c710a8e",
+      "x": 3,
+      "y": 1,
+      "type": "SEA",
+      "zone": 1
+    },
+    "4,0": {
+      "id": "3a833a31-df90-4165-bf5f-e2bd1d566415",
+      "x": 4,
+      "y": 0,
+      "type": "SEA",
+      "zone": 1
+    },
+    "1,0": {
+      "id": "dfde6118-c3aa-4621-8193-61def49555c2",
+      "x": 1,
+      "y": 0,
+      "type": "SAND",
+      "zone": 1,
+      "island": {
+        "id": "15140590-33fa-4c7a-a9a6-9843f7e3c517",
+        "name": "Marketplace",
+        "bonusQuotient": 0
+      }
+    },
+    "2,1": {
+      "id": "e4fe3f15-2cb5-4f13-a19b-a54885e4b5cb",
+      "x": 2,
+      "y": 1,
+      "type": "SEA",
+      "zone": 1
+    },
+    "0,0": {
+      "id": "d85ca900-1170-43e2-93b0-991e031c6483",
+      "x": 0,
+      "y": 0,
+      "type": "SAND",
+      "zone": 1,
+      "island": {
+        "id": "15140590-33fa-4c7a-a9a6-9843f7e3c517",
+        "name": "Marketplace",
+        "bonusQuotient": 0
+      }
+    },
+    "1,-1": {
+      "id": "4c5d476d-ada7-4326-a40b-9b61e6651ef2",
+      "x": 1,
+      "y": -1,
+      "type": "SAND",
+      "zone": 1,
+      "island": {
+        "id": "15140590-33fa-4c7a-a9a6-9843f7e3c517",
+        "name": "Marketplace",
+        "bonusQuotient": 0
+      }
+    },
+    "1,1": {
+      "id": "1ae48227-07e3-4f5a-b2ca-88cd1396c9ec",
+      "x": 1,
+      "y": 1,
+      "type": "SAND",
+      "zone": 1,
+      "island": {
+        "id": "15140590-33fa-4c7a-a9a6-9843f7e3c517",
+        "name": "Marketplace",
+        "bonusQuotient": 0
+      }
+    }
+  }
+}
