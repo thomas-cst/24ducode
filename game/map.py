@@ -3,10 +3,7 @@
 
 
 import json
-import os
 import config
-
-MAP_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "map.json")
 
 class GameMap:
     def __init__(self):
@@ -44,63 +41,65 @@ class GameMap:
 
     def save(self):
         """
-        Sauvegarde la map dans map.json en fusionnant avec les données existantes et synchronise avec un serveur si MAP_SYNC_URL est défini.
+        Sauvegarde la map sur le serveur (POST /map.json), incluant la position du bateau et la cellule courante.
         """
-        existing = {}
-        if os.path.exists(MAP_FILE):
-            try:
-                with open(MAP_FILE, "r") as f:
-                    content = f.read().strip()
-                    if content:
-                        existing = json.loads(content)
-            except (json.JSONDecodeError, IOError):
-                existing = {}
-
-        # Fusionner all_cells (clé = "x,y" en string pour JSON)
-        saved_cells = existing.get("all_cells", {})
-        for (x, y), cell_data in self.all_cells.items():
-            saved_cells[f"{x},{y}"] = cell_data
-        
-        data = {
-            "ship_position": self.ship_position,
-            "current_cell": self.current_cell,
-            "all_cells": saved_cells
-        }
-        with open(MAP_FILE, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
-        print(f"💾 Sauvegarde réussie : {len(self.all_cells)} cases dans le registre.")
-
-        # Synchronisation automatique avec le serveur si l'URL est définie dans config
+        import requests
         sync_url = getattr(config, "MAP_SYNC_URL", None)
-        if sync_url:
-            try:
-                import requests
-                with open(MAP_FILE, "rb") as f:
-                    r = requests.post(sync_url, data=f.read(), headers={"Content-Type": "application/json"})
-                if r.status_code == 200:
-                    print("Synchronisation map.json OK !")
-                else:
-                    print(f"Erreur synchronisation serveur: {r.status_code}")
-            except Exception as e:
-                print(f"Erreur lors de la synchronisation: {e}")
+        if not sync_url:
+            print("[SYNC] MAP_SYNC_URL non défini dans config.py ! Impossible de sauvegarder.")
+            return
+        # On envoie all_cells + ship_position + current_cell
+        saved_cells = {f"{x},{y}": cell_data for (x, y), cell_data in self.all_cells.items()}
+        data = {
+            "all_cells": saved_cells,
+            "ship_position": self.ship_position,
+            "current_cell": self.current_cell
+        }
+        try:
+            print(f"[SYNC] POST map.json vers {sync_url} ...")
+            r = requests.post(sync_url, data=json.dumps(data, ensure_ascii=False).encode("utf-8"), headers={"Content-Type": "application/json"}, timeout=2)
+            print(f"[SYNC] Réponse serveur: {r.status_code}")
+            if r.status_code == 200:
+                print("Synchronisation map OK !")
+            else:
+                print(f"Erreur synchronisation serveur: {r.status_code}")
+        except requests.Timeout:
+            print("[SYNC] Timeout: le serveur n'a pas répondu (2s)")
+        except Exception as e:
+            print(f"Erreur lors de la synchronisation: {e}")
 
     def load(self):
-        """Charge le JSON et convertit les clés strings en tuples (x, y)."""
-        if not os.path.exists(MAP_FILE) or os.path.getsize(MAP_FILE) == 0:
+        """Charge la map depuis le serveur (GET /map.json) et convertit les clés en tuples (x, y)."""
+        import requests
+        sync_url = getattr(config, "MAP_SYNC_URL", None)
+        if not sync_url:
+            print("[SYNC] MAP_SYNC_URL non défini dans config.py ! Impossible de charger.")
             return
-
-        with open(MAP_FILE, "r") as f:
-            data = json.load(f)
-
-        self.ship_position = data.get("ship_position")
-        if self.ship_position:
-            self.ship_position = tuple(self.ship_position) # Sécurité tuple
-        self.current_cell = data.get("current_cell")
-        
-        # On remplit all_cells en reconvertissant "0,0" -> (0, 0)
-        for key, cell_data in data.get("all_cells", {}).items():
-            x, y = map(int, key.split(","))
-            self.all_cells[(x, y)] = cell_data
+        try:
+            print(f"[SYNC] GET map.json depuis {sync_url} ...")
+            r = requests.get(sync_url, timeout=2)
+            if r.status_code == 200:
+                data = r.json()
+                # Compatibilité : si le serveur ne renvoie qu'un dict de cases, on l'accepte
+                if "all_cells" in data:
+                    cells = data.get("all_cells", {})
+                    self.ship_position = data.get("ship_position")
+                    self.current_cell = data.get("current_cell")
+                else:
+                    cells = data
+                    self.ship_position = None
+                    self.current_cell = None
+                self.all_cells = {}
+                for key, cell_data in cells.items():
+                    x, y = map(int, key.split(","))
+                    self.all_cells[(x, y)] = cell_data
+                print(f"[SYNC] {len(self.all_cells)} cases chargées depuis le serveur.")
+            else:
+                print(f"Erreur lors du chargement de la map: {r.status_code}")
+        except requests.Timeout:
+            print("[SYNC] Timeout: le serveur n'a pas répondu (2s)")
+        except Exception as e:
+            print(f"Erreur lors du chargement de la map: {e}")
 
     def display(self, known_islands=None):
         """
