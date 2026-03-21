@@ -5,6 +5,7 @@ from api.client import GameClient
 from game.map import GameMap
 from game.navigator import Navigator
 from market.seller import SmartSeller
+from market.buyer import SmartBuyer
 from broker.listener import BrokerListener
 
 class GameEngine:
@@ -16,6 +17,7 @@ class GameEngine:
         self.game_map = GameMap()
         self.discovered_islands = set()  # noms des îles validées
         self.seller = SmartSeller(self.client, team_name="CPT")
+        self.buyer = SmartBuyer(self.client, team_name="CPT")
         self.broker = BrokerListener()
 
     def run(self):
@@ -138,6 +140,29 @@ class GameEngine:
 
             if direction == "CANCEL_SELL":
                 self.seller.cancel()
+                continue
+
+            if direction == "SMART_BUY":
+                print("\n🛒 ACHAT INTELLIGENT")
+                try:
+                    rtype = input("Ressource à acheter (BOISIUM/FERONIUM/CHARBONIUM) : ").strip().upper()
+                    if rtype not in ("BOISIUM", "FERONIUM", "CHARBONIUM"):
+                        print("Ressource invalide.")
+                        continue
+                    qty = int(input("Quantité totale à acheter : "))
+                    max_price = int(input("Prix max par unité (OR) : "))
+                    self.seller.show_market(rtype)
+                    confirm = input(f"Lancer l'achat de {qty} {rtype} à max {max_price} OR/u ? (o/n) : ").strip().lower()
+                    if confirm in ("o", "oui", "y", "yes"):
+                        self.buyer.buy(rtype, qty, max_price)
+                    else:
+                        print("Achat annulé.")
+                except (ValueError, KeyboardInterrupt):
+                    print("Entrée invalide.")
+                continue
+
+            if direction == "CANCEL_BUY":
+                self.buyer.cancel()
                 continue
 
             if direction == "BROKER_TOGGLE":
