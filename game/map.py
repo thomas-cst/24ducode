@@ -75,12 +75,16 @@ class GameMap:
         if sync_url:
             try:
                 import requests
+                print(f"[SYNC] Tentative de POST map.json vers {sync_url} ...")
                 with open(MAP_FILE, "rb") as f:
-                    r = requests.post(sync_url, data=f.read(), headers={"Content-Type": "application/json"})
+                    r = requests.post(sync_url, data=f.read(), headers={"Content-Type": "application/json"}, timeout=2)
+                print(f"[SYNC] Réponse serveur: {r.status_code}")
                 if r.status_code == 200:
                     print("Synchronisation map.json OK !")
                 else:
                     print(f"Erreur synchronisation serveur: {r.status_code}")
+            except requests.Timeout:
+                print("[SYNC] Timeout: le serveur n'a pas répondu (2s)")
             except Exception as e:
                 print(f"Erreur lors de la synchronisation: {e}")
 
