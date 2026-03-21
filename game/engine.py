@@ -116,6 +116,31 @@ class GameEngine:
                     print(f"❌ Erreur lors de l'achat : {e}")
                 continue
 
+            if direction == "UPGRADE_SHIP":
+                try:
+                    # On récupère les infos du prochain niveau
+                    next_lvl = self.client.get_ship_next_level()
+                    
+                    # Extraction des données
+                    target_level_id = next_lvl.get("level", {}).get("id")
+                    target_level_name = next_lvl.get("level", {}).get("name")
+                    cost = next_lvl.get("costResources", {})
+                    
+                    print(f"\n🚢 Prochain navire : {target_level_name} (Niveau {target_level_id})")
+                    print(f"💰 Coût : FER {cost.get('FERONIUM', 0)}, BOIS {cost.get('BOISIUM', 0)}, CHAR {cost.get('CHARBONIUM', 0)}")
+                    
+                    # Confirmation
+                    choix = input("👉 Voulez-vous construire ce bateau ? (o/n) : ").lower()
+                    if choix == 'o':
+                        self.client.upgrade_ship(target_level_id)
+                        print("✅ Bateau amélioré avec succès ! (Plus d'énergie, plus de vision !)")
+                    else:
+                        print("❌ Amélioration annulée.")
+                except Exception as e:
+                    print(f"❌ Impossible d'améliorer le bateau : {e}")
+                continue
+            # 👆 -------------------------------------- 👆
+
             if not direction: 
                 break
 

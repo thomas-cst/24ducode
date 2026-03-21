@@ -90,3 +90,15 @@ class GameClient:
             "quantity": quantity
         }
         return self._post("/marketplace/purchases", body)
+
+    # --- METHODES AMELIORATION BATEAU ---
+    def get_ship_next_level(self):
+        """Récupère les infos (coût et stats) du prochain niveau de bateau."""
+        return self._get("/ship/next-level")
+
+    def upgrade_ship(self, level_id):
+        """Améliore le bateau vers le niveau indiqué."""
+        body = {
+            "level": level_id
+        }
+        return self._put("/ship/upgrade", body=body)
