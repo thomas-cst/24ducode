@@ -68,3 +68,25 @@ class GameClient:
     def upgrade_storage(self):
         """Améliore l'entrepôt au niveau supérieur."""
         return self._put("/storage/upgrade").json()
+
+    # --- METHODES MARKETPLACE ---
+    def get_offers(self):
+        """Récupère toutes les offres du marché."""
+        return self._get("/marketplace/offers")
+
+    def create_offer(self, resource_type, quantity, price):
+        """Mettre en vente une ressource."""
+        body = {
+            "resourceType": resource_type,
+            "quantityIn": quantity,
+            "pricePerResource": price
+        }
+        return self._post("/marketplace/offers", body)
+
+    def buy_offer(self, offer_id, quantity):
+        """Acheter une ressource à un autre joueur."""
+        body = {
+            "offerId": offer_id,
+            "quantity": quantity
+        }
+        return self._post("/marketplace/purchases", body)

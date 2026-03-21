@@ -80,6 +80,42 @@ class GameEngine:
                 self.pay_all_taxes()
                 continue
 
+            # --- ACTIONS DU MARCHE ---
+            if direction == "MARKET_VIEW":
+                try:
+                    offers = self.client.get_offers()
+                    print("\n=== MARCHÉ CENTRAL ===")
+                    if not offers:
+                        print("Le marché est vide pour le moment.")
+                    for o in offers:
+                        # On affiche l'ID, le vendeur, la quantité, le type et le prix
+                        print(f"[{o['id']}] {o.get('owner', {}).get('name', 'Inconnu')} vend {o['quantityIn']} {o['resourceType']} à {o['pricePerResource']} OR/unité")
+                except Exception as e:
+                    print(f"❌ Erreur accès marché : {e}")
+                continue
+                
+            if direction == "MARKET_SELL":
+                print("\n💰 METTRE EN VENTE (FERONIUM)")
+                try:
+                    qty = int(input("Quantité à vendre : "))
+                    price = int(input("Prix unitaire (en OR) : "))
+                    self.client.create_offer("FERONIUM", qty, price)
+                    print("✅ Votre offre est en ligne !")
+                except Exception as e:
+                    print(f"❌ Erreur lors de la mise en vente : {e}")
+                continue
+                
+            if direction == "MARKET_BUY":
+                print("\n🛍️ ACHETER UNE RESSOURCE")
+                offer_id = input("Copiez-collez l'ID de l'offre [entre les crochets] : ").strip()
+                try:
+                    qty = int(input("Quantité à acheter : "))
+                    self.client.buy_offer(offer_id, qty)
+                    print("✅ Achat réussi ! Les ressources sont dans votre entrepôt.")
+                except Exception as e:
+                    print(f"❌ Erreur lors de l'achat : {e}")
+                continue
+
             if not direction: 
                 break
 
