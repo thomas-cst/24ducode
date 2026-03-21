@@ -77,7 +77,10 @@ class GameMap:
             return
 
         with open(MAP_FILE, "r") as f:
-            data = json.load(f)
+            content = f.read().strip()
+            if not content:
+                return
+            data = json.loads(content)
 
         self.ship_position = data.get("ship_position")
         self.current_cell = data.get("current_cell")
