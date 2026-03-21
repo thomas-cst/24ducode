@@ -81,7 +81,8 @@ class SmartSeller:
             # Créer l'offre
             try:
                 result = self.client.create_offer(resource_type, lot_qty, price)
-                print(f"  ✅ Lot {i+1}/{num_lots} : {lot_qty} {resource_type} à {price} OR/unité en vente")
+                print(f"\n  ✅ Lot {i+1}/{num_lots} : {lot_qty} {resource_type} à {price} OR/unité en vente")
+                self.show_market(resource_type)
             except Exception as e:
                 print(f"  ❌ Lot {i+1}/{num_lots} erreur : {e}")
 
@@ -96,7 +97,8 @@ class SmartSeller:
                     time.sleep(1)
 
         self._active = False
-        print("🏁 Vente terminée — tous les lots ont été publiés.")
+        print("\n🏁 Vente terminée — tous les lots ont été publiés.")
+        self.show_market(resource_type)
 
     def _delete_our_offer(self):
         """Supprime notre offre en cours si elle existe."""

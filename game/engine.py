@@ -103,20 +103,19 @@ class GameEngine:
             if direction == "SMART_SELL":
                 print("\n🤖 VENTE INTELLIGENTE")
                 try:
-                    resource = input("Ressource (FERONIUM/BOISIUM/CHARBONIUM) [FERONIUM] : ").strip().upper() or "FERONIUM"
-                    qty = int(input("Quantité totale à vendre : "))
+                    qty = int(input("Quantité de FERONIUM à vendre : "))
                     lots = input("Nombre de lots [4] : ").strip()
                     lots = int(lots) if lots else 4
                     duration = input("Durée en secondes [300] : ").strip()
                     duration = int(duration) if duration else 300
                     # Aperçu du marché avant de lancer
-                    self.seller.show_market(resource)
-                    cheapest = self.seller.get_cheapest_price(resource)
+                    self.seller.show_market("FERONIUM")
+                    cheapest = self.seller.get_cheapest_price("FERONIUM")
                     if cheapest:
                         print(f"📊 Prix le plus bas actuellement : {cheapest} OR/u → on vendra à {max(1, cheapest-1)}")
                     confirm = input("Lancer la vente ? (o/n) : ").strip().lower()
                     if confirm in ("o", "oui", "y", "yes"):
-                        self.seller.sell(resource, qty, lots, duration)
+                        self.seller.sell("FERONIUM", qty, lots, duration)
                     else:
                         print("Vente annulée.")
                 except (ValueError, KeyboardInterrupt):
@@ -132,6 +131,24 @@ class GameEngine:
                     self.broker.stop()
                 else:
                     self.broker.start()
+                continue
+
+            if direction == "SHOW_RESOURCES":
+                print("\n=== 📦 Ressources ===")
+                try:
+                    res = self.client.get_resources()
+                    for r in res:
+                        print(f"  {r['type']}: {r['quantity']}")
+                except Exception as e:
+                    print(f"❌ Erreur : {e}")
+                continue
+
+            if direction == "SHOW_GOLD":
+                try:
+                    details = self.client.get_player_details()
+                    print(f"\n💰 Argent : {details['money']} OR")
+                except Exception as e:
+                    print(f"❌ Erreur : {e}")
                 continue
                 
             if direction == "MARKET_BUY":
