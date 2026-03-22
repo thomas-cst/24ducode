@@ -790,8 +790,8 @@ async function deleteOffer(offerId){
 /* ─── INIT ─────────────────────────────────────────────────────── */
 refresh();
 refreshMap();
-setInterval(refresh,30000);
-setInterval(refreshMap,8000);
+setInterval(refresh,10000);
+setInterval(refreshMap,2000);
 // Vérifier si bot déjà actif
 (async()=>{try{const d=await fetchJSON("/api/auto/status");if(d.running){document.getElementById("auto-start-btn").disabled=true;document.getElementById("auto-stop-btn").disabled=false;document.getElementById("auto-status").textContent="🟢 Bot actif";document.getElementById("auto-status").style.color="var(--green)";startBotPoll();}}catch(e){}})();
 </script>
@@ -805,12 +805,18 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         pass
 
     def _json_response(self, data, status=200):
-        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+      try:
+          self.send_response(status)
+          self.send_header("Content-type", "application/json")
+          self.send_header("Access-Control-Allow-Origin", "*")
+          self.end_headers()
+          body = json.dumps(data).encode("utf-8")
+          self.wfile.write(body)
+      except (ConnectionResetError, BrokenPipeError):
+          # Le client a coupé la connexion, on ignore l'erreur silencieusement
+          pass
+      except Exception as e:
+          print(f"Erreur réponse JSON : {e}")
 
     def _html_response(self, html, status=200):
         body = html.encode("utf-8")
@@ -846,11 +852,13 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                 self._json_response({"error": str(e)}, 200)
 
         elif self.path == "/api/map":
-            try:
-                r = requests.get(MAP_SYNC_URL, timeout=3)
-                self._json_response(r.json() if r.status_code == 200 else {"error": f"map server {r.status_code}"})
-            except Exception as e:
-                self._json_response({"error": str(e)}, 502)
+          try:
+              # Ajoute timeout=2 pour ne pas bloquer le serveur
+              r = requests.get(MAP_SYNC_URL, timeout=2) 
+              self._json_response(r.json() if r.status_code == 200 else {"error": f"map server {r.status_code}"})
+          except Exception as e:
+              # Si ça timeout ou crash, on renvoie une erreur propre sans crash serveur
+              self._json_response({"error": str(e)}, 502)
 
         elif self.path == "/api/auto/status":
             self._json_response({"running": _auto_state["running"], "log": _auto_state["log"][-30:]})
@@ -919,19 +927,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                     self._json_response({"error": f"Ressource invalide: {rt}"}, 400); return
                 if qty < 1 or price < 1:
                     self._json_response({"error": "Quantité et prix >= 1"}, 400); return
-                
-                # On crée l'offre sur le serveur de jeu
-                new_offer = client.create_offer(rt, qty, price)
-                
-                # --- AJOUT : Mise à jour immédiate du cache du broker ---
-                # Si le serveur renvoie l'objet de la nouvelle offre (avec son ID)
-                if isinstance(new_offer, dict) and "id" in new_offer:
-                    with broker._cache_lock:
-                        broker.offers_cache[new_offer["id"]] = new_offer
-                
-                _invalidate_caches() # Pour mettre à jour ton stock de ressources affiché
-                self._json_response(new_offer)
-                
+                self._json_response(client.create_offer(rt, qty, price))
             except Exception as e:
                 traceback.print_exc(); self._json_response({"error": str(e)}, 500)
 

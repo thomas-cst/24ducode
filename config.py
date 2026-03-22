@@ -5,7 +5,7 @@ load_dotenv()
 
 BASE_URL      = os.getenv("BASE_URL")
 API_KEY       = os.getenv("API_KEY")
-MAP_SYNC_URL = os.getenv("MAP_SYNC_URL", "http://localhost:8080/map.json")
+MAP_SYNC_URL = os.getenv("MAP_SYNC_URL", "http://172.31.0.67:8080/map.json")
 
 BROKER_HOST  = os.getenv("BROKER_HOST")
 BROKER_PORT  = int(os.getenv("BROKER_PORT", 5671))
