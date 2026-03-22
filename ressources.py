@@ -66,8 +66,14 @@ def _get_player_cached():
     now = time.time()
     with _cache_lock:
         if _player_cache["data"] is None or (now - _player_cache["ts"]) > _CACHE_TTL:
-            _player_cache["data"] = client.get_player_details()
+            player = client.get_player_details()
+            _player_cache["data"] = player
             _player_cache["ts"]   = now
+            # Met à jour le cache énergie aussi
+            if "energy" in player and player["energy"] is not None:
+                _energy_cache["energy"] = player["energy"]
+            if "maxEnergy" in player and player["maxEnergy"] is not None:
+                _energy_cache["maxEnergy"] = player["maxEnergy"]
         return dict(_player_cache["data"])
 
 
@@ -480,7 +486,7 @@ async function refresh(){
     document.getElementById("player-bar").innerHTML=`
       <div class="player-stat">💰 Or : <span>${player.money??"?"}</span></div>
       <div class="player-stat">📊 Quotient : <span>${player.quotient??"?"}</span></div>
-      <div class="player-stat">⚡ Énergie : <span style="color:${eCol}">${e??"?"} / ${me??"?"}</span>
+      <div class="player-stat">⚡ Énergie : <span style="color:${eCol}">${e??"?"}</span>
         ${ePct!=null?`<div class="energy-bar"><div class="energy-fill" style="width:${ePct}%;background:${eCol}"></div></div>`:""}</div>`;
     const resources=data.resources||{};
     _lastResources=resources;
@@ -569,8 +575,18 @@ function renderMap(mapData){
   const vp=document.getElementById("map-viewport");
   if(!vp._locked){
     const vpW=vp.clientWidth;
-    const fit=Math.max(CS_MIN,Math.floor(vpW/w));
+    const vpH=vp.clientHeight;
+    const fit=Math.max(CS_MIN,Math.min(Math.floor(vpW/w),Math.floor(vpH/h)));
     CELL_SIZE_DEFAULT=fit;cellSize=fit;updateZoomLabel();vp._locked=true;
+    // Centrer sur le bateau dès le premier rendu
+    if(shipPos){
+      const sx=Array.isArray(shipPos)?shipPos[0]:shipPos.x;
+      const sy=Array.isArray(shipPos)?shipPos[1]:shipPos.y;
+      if(sx!==undefined){
+        panX=vp.clientWidth/2-(sx-minX)*cellSize-cellSize/2;
+        panY=vp.clientHeight/2-(sy-minY)*cellSize-cellSize/2;
+      }
+    }
   }
   const CS=cellSize;
   canvas.width=Math.ceil(w*CS);canvas.height=Math.ceil(h*CS);
@@ -790,8 +806,8 @@ async function deleteOffer(offerId){
 /* ─── INIT ─────────────────────────────────────────────────────── */
 refresh();
 refreshMap();
-setInterval(refresh,10000);
-setInterval(refreshMap,2000);
+setInterval(refresh,5000);
+setInterval(async()=>{await refreshMap();centerOnShip();},2000);
 // Vérifier si bot déjà actif
 (async()=>{try{const d=await fetchJSON("/api/auto/status");if(d.running){document.getElementById("auto-start-btn").disabled=true;document.getElementById("auto-stop-btn").disabled=false;document.getElementById("auto-status").textContent="🟢 Bot actif";document.getElementById("auto-status").style.color="var(--green)";startBotPoll();}}catch(e){}})();
 </script>
@@ -837,13 +853,22 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                 traceback.print_exc(); self._json_response({"error": str(e)}, 500)
 
         elif self.path == "/api/player":
-            try:
-                player = _get_player_cached()
-                player["energy"]    = _energy_cache["energy"]
-                player["maxEnergy"] = _energy_cache["maxEnergy"]
-                self._json_response(player)
-            except Exception as e:
-                traceback.print_exc(); self._json_response({"error": str(e)}, 500)
+          try:
+              player = _get_player_cached()
+              # Énergie depuis les infos du bateau (source principale)
+              ship_energy    = player.get("ship", {}).get("availableMove")
+              ship_max       = player.get("ship", {}).get("level", {}).get("maxMovement")
+              # Mise à jour du cache énergie si on a des valeurs fraîches
+              if ship_energy is not None:
+                  _energy_cache["energy"]    = ship_energy
+              if ship_max is not None:
+                  _energy_cache["maxEnergy"] = ship_max
+              # Toujours exposer l'énergie la plus récente connue
+              player["energy"]    = _energy_cache["energy"]
+              player["maxEnergy"] = _energy_cache["maxEnergy"]
+              self._json_response(player)
+          except Exception as e:
+              traceback.print_exc(); self._json_response({"error": str(e)}, 500)
 
         elif self.path == "/api/ship":
             try:
