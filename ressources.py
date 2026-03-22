@@ -180,6 +180,8 @@ def _sync_map_push(cells_dict, move_res):
         key    = f"{pos['x']},{pos['y']}"
         merged = {**raw.get(key, {}), **pos}
         merged.pop("ships", None)
+        if merged.get("type") == "SAND":
+            merged["visited"] = True
         raw[key] = merged
         map_data["ship_position"] = [pos["x"], pos["y"]]
         map_data["current_cell"]  = pos
@@ -187,6 +189,8 @@ def _sync_map_push(cells_dict, move_res):
         key    = f"{cell['x']},{cell['y']}"
         merged = {**raw.get(key, {}), **cell}
         merged.pop("ships", None)
+        if merged.get("type") == "SAND":
+            merged["visited"] = True
         raw[key] = merged
     map_data["all_cells"] = raw
     try:
@@ -257,9 +261,14 @@ def _auto_explore_loop(margin: int = 8):
         if pos:
             ship_pos = [pos["x"], pos["y"]]
             cell_data = {k: v for k, v in pos.items() if k != "ships"}
+            if cell_data.get("type") == "SAND":
+                cell_data["visited"] = True
             all_cells[(pos["x"], pos["y"])] = cell_data
         for cell in res.get("discoveredCells", []):
-            all_cells[(cell["x"], cell["y"])] = {k: v for k, v in cell.items() if k != "ships"}
+            cd = {k: v for k, v in cell.items() if k != "ships"}
+            if cd.get("type") == "SAND":
+                cd["visited"] = True
+            all_cells[(cell["x"], cell["y"])] = cd
 
         _sync_map_push(all_cells, res)
         _invalidate_caches()
@@ -386,6 +395,7 @@ HTML_PAGE = (r"""<!DOCTYPE html>
       <button class="move-send" id="move-send">Envoyer</button>
     </div>
     <div class="move-feedback idle" id="move-feedback">En attente...</div>
+    <button id="btn-pay-tax" class="btn btn-sell" style="margin:10px 0 0 0">💸 Payer la taxe</button>
   </div>
 </div>
 
@@ -571,9 +581,14 @@ function renderMap(mapData){
     const px=(c.x-minX)*CS,py=(c.y-minY)*CS;
     const type=c.data.type||"SEA",zone=c.data.zone||1;
     zonesFound.add(zone);
-    if(type==="SAND")ctx.fillStyle="#f1c40f";
-    else if(type==="ROCKS")ctx.fillStyle="#7f8c8d";
-    else ctx.fillStyle=ZONE_COLORS[(zone-1)%ZONE_COLORS.length];
+    if(type==="SAND"){
+      // Visited islands in green, unvisited in yellow (from file 1)
+      ctx.fillStyle=c.data.visited?"#27ae60":"#f1c40f";
+    } else if(type==="ROCKS"){
+      ctx.fillStyle="#7f8c8d";
+    } else {
+      ctx.fillStyle=ZONE_COLORS[(zone-1)%ZONE_COLORS.length];
+    }
     ctx.fillRect(px,py,CS,CS);
     if(CS>=5){ctx.strokeStyle="rgba(0,0,0,0.18)";ctx.strokeRect(px,py,CS,CS);}
   }
@@ -586,7 +601,8 @@ function renderMap(mapData){
       ctx.beginPath();ctx.arc(cx2,cy2,Math.max(CS*.55,2),0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();
     }
   }
-  let leg=`<span class="item"><span class="swatch" style="background:#f1c40f"></span>Île</span>
+  let leg=`<span class="item"><span class="swatch" style="background:#27ae60"></span>Île visitée</span>
+    <span class="item"><span class="swatch" style="background:#f1c40f"></span>Île non visitée</span>
     <span class="item"><span class="swatch" style="background:#7f8c8d"></span>Rochers</span>
     <span class="item"><span class="swatch" style="background:#e74c3c;border-radius:50%"></span>Bateau</span>`;
   for(const z of[...zonesFound].sort())leg+=`<span class="item"><span class="swatch" style="background:${ZONE_BRIGHT[(z-1)%ZONE_BRIGHT.length]}"></span>Zone ${z}</span>`;
@@ -680,6 +696,19 @@ document.addEventListener("keydown",e=>{
   if(dir){e.preventDefault();doMove(dir);}
 });
 
+/* ─── PAY TAX ───────────────────────────────────────────────────── */
+document.getElementById("btn-pay-tax").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-pay-tax");
+  btn.disabled = true;
+  try {
+    const r = await fetch("/api/pay-tax", {method: "POST"});
+    const data = await r.json();
+    if (data.error) { alert("❌ " + data.error); }
+    else { alert("✅ Taxe payée !"); refresh(); }
+  } catch(e) { alert("Erreur: " + e.message); }
+  btn.disabled = false;
+});
+
 /* ─── BOT AUTO ──────────────────────────────────────────────────── */
 let botPoll=null;
 async function startBot(){
@@ -761,8 +790,8 @@ async function deleteOffer(offerId){
 /* ─── INIT ─────────────────────────────────────────────────────── */
 refresh();
 refreshMap();
-setInterval(refresh,30000);    // 30s — respecte le rate-limit
-setInterval(refreshMap,8000);  // map fraîche
+setInterval(refresh,30000);
+setInterval(refreshMap,8000);
 // Vérifier si bot déjà actif
 (async()=>{try{const d=await fetchJSON("/api/auto/status");if(d.running){document.getElementById("auto-start-btn").disabled=true;document.getElementById("auto-stop-btn").disabled=false;document.getElementById("auto-status").textContent="🟢 Bot actif";document.getElementById("auto-status").style.color="var(--green)";startBotPoll();}}catch(e){}})();
 </script>
@@ -846,7 +875,7 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                     _energy_cache["energy"]    = res.get("energy")
                     _energy_cache["maxEnergy"] = res.get("maxEnergy")
                 _invalidate_caches()
-                # Sync map
+                # Sync map avec flag visited sur les cases SAND
                 try:
                     map_raw  = requests.get(MAP_SYNC_URL, timeout=2)
                     map_data = map_raw.json() if map_raw.status_code == 200 else {"all_cells": {}}
@@ -857,17 +886,29 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                 if pos:
                     key = f"{pos['x']},{pos['y']}"
                     merged = {**cells.get(key, {}), **pos}; merged.pop("ships", None)
+                    if merged.get("type") == "SAND":
+                        merged["visited"] = True
                     cells[key] = merged
                     map_data["ship_position"] = [pos["x"], pos["y"]]
                     map_data["current_cell"]  = pos
                 for cell in res.get("discoveredCells", []):
                     key = f"{cell['x']},{cell['y']}"
                     merged = {**cells.get(key, {}), **cell}; merged.pop("ships", None)
+                    if merged.get("type") == "SAND":
+                        merged["visited"] = True
                     cells[key] = merged
                 map_data["all_cells"] = cells
                 try: requests.post(MAP_SYNC_URL, json=map_data, timeout=2)
                 except Exception: pass
                 self._json_response(res)
+            except Exception as e:
+                traceback.print_exc(); self._json_response({"error": str(e)}, 500)
+
+        elif self.path == "/api/pay-tax":
+            try:
+                res = client.pay_tax()
+                _invalidate_caches()
+                self._json_response(res if isinstance(res, dict) else {"ok": True})
             except Exception as e:
                 traceback.print_exc(); self._json_response({"error": str(e)}, 500)
 
