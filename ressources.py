@@ -919,7 +919,19 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                     self._json_response({"error": f"Ressource invalide: {rt}"}, 400); return
                 if qty < 1 or price < 1:
                     self._json_response({"error": "Quantité et prix >= 1"}, 400); return
-                self._json_response(client.create_offer(rt, qty, price))
+                
+                # On crée l'offre sur le serveur de jeu
+                new_offer = client.create_offer(rt, qty, price)
+                
+                # --- AJOUT : Mise à jour immédiate du cache du broker ---
+                # Si le serveur renvoie l'objet de la nouvelle offre (avec son ID)
+                if isinstance(new_offer, dict) and "id" in new_offer:
+                    with broker._cache_lock:
+                        broker.offers_cache[new_offer["id"]] = new_offer
+                
+                _invalidate_caches() # Pour mettre à jour ton stock de ressources affiché
+                self._json_response(new_offer)
+                
             except Exception as e:
                 traceback.print_exc(); self._json_response({"error": str(e)}, 500)
 
@@ -928,24 +940,47 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
                 offer_id, qty = body.get("offerId",""), int(body.get("quantity",0))
                 if not offer_id or qty < 1:
                     self._json_response({"error": "offerId et quantity requis"}, 400); return
+                
                 res = client.buy_offer(offer_id, qty)
+                
                 if isinstance(res, dict) and res.get("error"):
                     self._json_response(res, 400)
                 else:
+                    # ─── MISE À JOUR MANUELLE DU CACHE DU BROKER ───
+                    # On n'attend pas le message AMQP pour nettoyer l'affichage
+                    with broker._cache_lock:
+                        if offer_id in broker.offers_cache:
+                            current_offer = broker.offers_cache[offer_id]
+                            # On récupère la quantité actuelle (par défaut 0 si absent)
+                            current_qty = int(current_offer.get("quantityIn", 0))
+                            
+                            new_qty = current_qty - qty
+                            
+                            if new_qty <= 0:
+                                # Si tout est acheté, on supprime l'offre du cache
+                                broker.offers_cache.pop(offer_id, None)
+                            else:
+                                # Sinon on met à jour la quantité restante
+                                broker.offers_cache[offer_id]["quantityIn"] = new_qty
+
                     _invalidate_caches()
                     self._json_response({"ok": True, "purchase": res})
             except Exception as e:
                 traceback.print_exc(); self._json_response({"error": str(e)}, 500)
 
         elif self.path == "/api/delete-offer":
-            try:
-                offer_id = body.get("offerId","")
-                if not offer_id:
-                    self._json_response({"error": "offerId requis"}, 400); return
-                client.delete_offer(offer_id)
-                self._json_response({"ok": True})
-            except Exception as e:
-                traceback.print_exc(); self._json_response({"error": str(e)}, 500)
+          try:
+            offer_id = body.get("offerId","")
+            if not offer_id:
+                self._json_response({"error": "offerId requis"}, 400); return
+            client.delete_offer(offer_id)
+            
+            with broker._cache_lock:
+                broker.offers_cache.pop(offer_id, None)
+                
+            self._json_response({"ok": True})
+          except Exception as e:
+            traceback.print_exc(); self._json_response({"error": str(e)}, 500)
 
         elif self.path == "/api/auto/start":
             try:
