@@ -478,28 +478,36 @@ let _lastResources={};
 
 async function refresh(){
   try{
-    const[data,player]=await Promise.all([fetchJSON("/api/data"),fetchJSON("/api/player")]);
+    const [data, player, ship] = await Promise.all([
+      fetchJSON("/api/data"),
+      fetchJSON("/api/player"),
+      fetchJSON("/api/ship")
+    ]);
     showError("");
-    const e=player.energy,me=player.maxEnergy;
-    const ePct=(e!=null&&me>0)?Math.round(e/me*100):null;
-    const eCol=ePct!=null?(ePct<25?"var(--red)":ePct<50?"var(--orange)":"var(--accent)"):"var(--accent)";
-    document.getElementById("player-bar").innerHTML=`
-      <div class="player-stat">💰 Or : <span>${player.money??"?"}</span></div>
-      <div class="player-stat">📊 Quotient : <span>${player.quotient??"?"}</span></div>
-      <div class="player-stat">⚡ Énergie : <span style="color:${eCol}">${e??"?"}</span>
-        ${ePct!=null?`<div class="energy-bar"><div class="energy-fill" style="width:${ePct}%;background:${eCol}"></div></div>`:""}</div>`;
-    const resources=data.resources||{};
-    _lastResources=resources;
-    const offers=data.offers||[];
-    const cheapest=cheapestByResource(offers);
-    const grid=document.getElementById("resources-grid");
-    grid.innerHTML="";
-    for(const rt of RESOURCE_ORDER){
-      const qty=resources[rt]??0,cp=cheapest[rt];
-      const c=document.createElement("div");c.className="res-card";
-      c.innerHTML=`<div class="top"><div class="icon">${ICONS[rt]}</div><div class="name">${LABELS[rt]}</div></div>
+    const e = player.energy, me = player.maxEnergy;
+    const ePct = (e != null && me > 0) ? Math.round(e / me * 100) : null;
+    const eCol = ePct != null ? (ePct < 25 ? "var(--red)" : ePct < 50 ? "var(--orange)" : "var(--accent)") : "var(--accent)";
+    document.getElementById("player-bar").innerHTML = `
+      <div class="player-stat">💰 Or : <span>${player.money ?? "?"}</span></div>
+      <div class="player-stat">📊 Quotient : <span>${player.quotient ?? "?"}</span></div>
+      <div class="player-stat">⚡ Énergie : <span style="color:${eCol}">${e ?? "?"}</span>
+        ${ePct != null ? `<div class="energy-bar"><div class="energy-fill" style="width:${ePct}%;background:${eCol}"></div></div>` : ""}</div>`;
+    const resources = data.resources || {};
+    _lastResources = resources;
+    const offers = data.offers || [];
+    const cheapest = cheapestByResource(offers);
+    const grid = document.getElementById("resources-grid");
+    grid.innerHTML = "";
+    const missingDetail = (ship && ship.missingResourcesDetail) ? ship.missingResourcesDetail : {};
+    for (const rt of RESOURCE_ORDER) {
+      const qty = resources[rt] ?? 0, cp = cheapest[rt];
+      const manque = missingDetail[rt] ?? 0;
+      const c = document.createElement("div");
+      c.className = "res-card";
+      c.innerHTML = `<div class="top"><div class="icon">${ICONS[rt]}</div><div class="name">${LABELS[rt]}</div></div>
         <div class="qty">${qty.toLocaleString("fr-FR")}</div>
-        <div class="market-info">Marché : ${cp?`<span class="price">${cp} OR/u</span>`:`<span style="font-style:italic">aucune offre</span>`}</div>`;
+        <div class="market-info">Marché : ${cp ? `<span class="price">${cp} OR/u</span>` : `<span style="font-style:italic">aucune offre</span>`}</div>
+        ${manque > 0 ? `<div style="color:var(--red);font-size:.95em;margin-top:6px">Manque : ${manque.toLocaleString("fr-FR")}</div>` : ""}`;
       grid.appendChild(c);
     }
     const tbody=document.getElementById("market-body");
@@ -871,10 +879,24 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
               traceback.print_exc(); self._json_response({"error": str(e)}, 500)
 
         elif self.path == "/api/ship":
-            try:
-                self._json_response(client.get_ship_next_level())
-            except Exception as e:
-                self._json_response({"error": str(e)}, 200)
+          try:
+            ship = client.get_ship_next_level()
+            # Ajout du calcul du manque total de ressources
+            resources = _get_resources_cached()
+            cost = ship.get("costResources", {})
+            missing = 0
+            missing_detail = {}
+            for rt, need in cost.items():
+              have = resources.get(rt, 0)
+              if have < need:
+                manque = need - have
+                missing += manque
+                missing_detail[rt] = manque
+            ship["missingResourcesTotal"] = missing
+            ship["missingResourcesDetail"] = missing_detail
+            self._json_response(ship)
+          except Exception as e:
+            self._json_response({"error": str(e)}, 200)
 
         elif self.path == "/api/map":
           try:
