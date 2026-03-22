@@ -12,9 +12,15 @@ class GameClient:
         if not endpoint.startswith("/"):
             endpoint = "/" + endpoint
         url = f"{self.base_url}{endpoint}"
-        #print(f"[DEBUG] GET {url} | params={params} | headers={self.headers}")
-        r = requests.get(url, headers=self.headers, params=params)
-        #print(f"[DEBUG] Status: {r.status_code} | Body: {r.text[:300]}")
+        for attempt in range(3):
+            r = requests.get(url, headers=self.headers, params=params)
+            if r.status_code == 429:
+                wait = int(r.headers.get("Retry-After", 62))
+                print(f"[RATE LIMIT] GET {endpoint} — attente {wait}s...")
+                import time as _t; _t.sleep(wait)
+                continue
+            r.raise_for_status()
+            return r.json()
         r.raise_for_status()
         return r.json()
 
@@ -29,7 +35,11 @@ class GameClient:
                 error_body = r.text
             print(f"[API ERROR {r.status_code}] {endpoint} → {error_body}")
             r.raise_for_status()
-        return r.json()
+        # 201 Created ou 200 OK : retourner le JSON si présent, sinon dict vide
+        try:
+            return r.json()
+        except Exception:
+            return {"status": r.status_code}
 
     def get_player_details(self): 
         return self._get("/players/details")

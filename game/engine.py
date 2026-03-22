@@ -26,12 +26,27 @@ class GameEngine:
         self.broker.start()
         time.sleep(30) 
 
-        try:
-            initial_offers = self.client.get_offers()
-            self.broker.seed_cache(initial_offers)
-        except Exception as e:
-            print(f"⚠️  Impossible d'initialiser le cache marché : {e}")
-            print("   Le cache se remplira au fil des messages broker.")
+
+        # Boucle de retry sur le seed du cache marché
+        while True:
+            try:
+                initial_offers = self.client.get_offers()
+                self.broker.seed_cache(initial_offers)
+                print("✅ Seed cache marché réussi.")
+                break
+            except Exception as e:
+                print(f"⚠️  Impossible d'initialiser le cache marché : {e}")
+                print("   Nouvelle tentative dans 15s...")
+                for sec in range(15, 0, -1):
+                    bar_len = 20
+                    ratio = (15 - sec + 1) / 15
+                    filled = int(bar_len * ratio)
+                    bar = '█' * filled + '░' * (bar_len - filled)
+                    sys.stdout.write(f"\r  [{bar}] {sec}s avant retry ")
+                    sys.stdout.flush()
+                    time.sleep(1)
+                sys.stdout.write("\r" + " " * 80 + "\r")
+                sys.stdout.flush()
 
         # On extrait le nom de l'île de départ
         self.home_name = details.get('home', {}).get('name', '')
@@ -600,4 +615,4 @@ class GameEngine:
                     visited.add((nx, ny))
                     queue.append(((nx, ny), path + [dir_name]))
                     
-        return "E" # Secours
+        return "E" 

@@ -93,6 +93,18 @@ class SmartSeller:
             print("   ⚠️  Broker inactif — fallback REST pour la lecture du marché")
 
     def _sell_loop(self, resource_type: str, total_qty: int, num_lots: int, initial_price: int = None):
+        # Buff : délai de 30s avant la première offre
+        print("⏳ Buff vendeur : attente de 30s avant la première offre...")
+        for sec in range(30, 0, -1):
+            if not self._active:
+                print("🛑 Vente annulée pendant le buff.")
+                return
+            sys.stdout.write(f"\r  Début de la vente dans {sec}s ")
+            sys.stdout.flush()
+            time.sleep(1)
+        sys.stdout.write("\r" + " " * 80 + "\r")
+        sys.stdout.flush()
+
         remaining  = total_qty
         last_price = initial_price
 
@@ -207,4 +219,4 @@ class SmartSeller:
             shown += 1
         if shown == 0:
             print(f"  Aucune offre pour {resource_filter}.")
-        print()
+        print() 
